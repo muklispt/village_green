@@ -19,6 +19,7 @@ class CheckoutSerializer(serializers.Serializer):
     shipping_address = serializers.CharField(min_length=5,max_length=500)
     shipping_city = serializers.CharField(max_length=100)
     shipping_pincode = serializers.CharField(max_length=10)
+    coupon_code = serializers.CharField(max_length=30, required=False, allow_blank=True, default='')
     idempotency_key = serializers.CharField(
         max_length=64,required=False,allow_blank=True,default=''
     )
@@ -81,7 +82,8 @@ class OrderSerializer(serializers.ModelSerializer):
         model = Order
         fields = (
             'id', 'order_number', 'status', 'payment_method', 'currency',
-            'subtotal', 'discount_amount', 'shipping_fee', 'tax_amount', 'total_amount',
+            'subtotal', 'discount_amount', 'offer_discount', 'coupon_discount',
+            'coupon_code', 'applied_offers', 'shipping_fee', 'tax_amount', 'total_amount',
             'recipient_name', 'recipient_phone', 'shipping_address', 'shipping_city',
             'shipping_pincode', 'items', 'payment', 'can_cancel', 'history', 'created_at', 'updated_at',
         )

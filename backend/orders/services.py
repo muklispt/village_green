@@ -55,13 +55,14 @@ def error(field,message):
     return ValidationError({field:[message]})
 
 # ---------------------------------------------------------------- money
-def calculate_totals(subtotal):
-    """Totals from the configured rules. Discount is 0 until coupons exist."""
-    discount = Decimal('0.00')
+def calculate_totals(subtotal, discount_amount=Decimal('0.00')):
+    """Totals from the configured rules, applying server-computed discount_amount."""
+    subtotal = Decimal(subtotal).quantize(MONEY)
+    discount = min(max(Decimal(discount_amount).quantize(MONEY), Decimal('0.00')), subtotal)
     fee = settings.ORDER_SHIPPING_FEE
     threshold = settings.ORDER_FREE_SHIPPING_THRESHOLD
-    shipping = Decimal('0.00') if (threshold > 0 and subtotal >= threshold) else fee
     taxable = subtotal - discount
+    shipping = Decimal('0.00') if (threshold > 0 and taxable >= threshold) else fee
     tax = (taxable * settings.ORDER_TAX_RATE_PERCENT / Decimal('100')).quantize(
         MONEY,rounding=ROUND_HALF_UP
     )
@@ -182,7 +183,32 @@ def _create_order(user,data,idempotency_key):
         raise error('cart','Your cart is empty.')
 
     lines = _validate_and_price_lines(cart_items)
-    totals = calculate_totals(sum((line['line_total'] for line in lines),Decimal('0.00')))
+    from marketing.discounts import calculate_discounts as _calc_discounts
+    from marketing.models import Coupon as _Coupon
+    from marketing.services import reserve_coupon_usage as _reserve_coupon
+
+    raw_coupon_code = (data.get('coupon_code') or '').strip()
+    discount_breakdown = _calc_discounts(
+        customer=user,
+        items=[
+            {
+                'product_id': str(line['product'].pk),
+                'variant_id': str(line['variant'].pk) if line['variant'] else None,
+                'quantity': line['quantity'],
+            }
+            for line in lines
+        ],
+        coupon_code=raw_coupon_code or None,
+    )
+    totals = calculate_totals(discount_breakdown.subtotal, discount_breakdown.discount_amount)
+    applied_offers_snapshot = [
+        {
+            'offer_id': str(item.offer_id),
+            'offer_name': item.offer_name,
+            'discount_amount': str(item.discount_amount),
+        }
+        for item in discount_breakdown.applied_offers
+    ]
 
     order = Order.objects.create(
         order_number = 'GV' + get_random_string(8,ORDER_NUMBER_CHARS),
@@ -196,8 +222,16 @@ def _create_order(user,data,idempotency_key):
         shipping_city=data['shipping_city'],
         shipping_pincode=data['shipping_pincode'],
         idempotency_key=idempotency_key,
+        offer_discount=discount_breakdown.offer_discount,
+        coupon_discount=discount_breakdown.coupon_discount,
+        coupon_code=discount_breakdown.coupon_code or '',
+        applied_offers=applied_offers_snapshot,
         **totals,
     )
+
+    if discount_breakdown.coupon_code:
+        coupon_obj = _Coupon.objects.get(code=discount_breakdown.coupon_code)
+        _reserve_coupon(order, coupon_obj, discount_breakdown.coupon_discount)
 
     OrderItem.objects.bulk_create([
         OrderItem(
@@ -315,6 +349,8 @@ def _cancel_locked(order,actor,note,*,require_unpaid=False):
 
     previous = order.status
     _release_stock(order)
+    from marketing.services import release_coupon_usage as _release_coupon
+    _release_coupon(order, note or 'order_cancelled')
     order.status = OrderStatus.CANCELLED
     order.save(update_fields=['status','stock_deducted','updated_at'])
 

@@ -14,6 +14,10 @@ import {
   Mail,
   Calendar,
   AlertCircle,
+  MapPin,
+  Eye,
+  X,
+  Clock,
 } from "lucide-react";
 import {
   getAdminCustomers,
@@ -31,6 +35,7 @@ export default function AdminCustomers() {
   const [statusFilter, setStatusFilter] = useState("");
   const [toast, setToast] = useState(null);
   const [error, setError] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
 
   const pageSize = 20;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
@@ -96,7 +101,9 @@ export default function AdminCustomers() {
           `Customer ${customer.full_name || customer.email} unblocked successfully.`
         );
       }
-      // Refresh list
+      if (selectedCustomer?.id === customer.id) {
+        setSelectedCustomer({ ...selectedCustomer, is_active: !isBlocking });
+      }
       fetchCustomers(currentPage, searchQuery, statusFilter);
     } catch (err) {
       showToast(
@@ -112,7 +119,8 @@ export default function AdminCustomers() {
     if (!isoString) return "—";
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString("en-US", {
+      if (Number.isNaN(d.getTime())) return "—";
+      return d.toLocaleDateString("en-IN", {
         year: "numeric",
         month: "short",
         day: "numeric",
@@ -120,6 +128,28 @@ export default function AdminCustomers() {
     } catch {
       return isoString;
     }
+  };
+
+  const formatDateTime = (isoString) => {
+    if (!isoString) return "—";
+    try {
+      const d = new Date(isoString);
+      if (Number.isNaN(d.getTime())) return "—";
+      return d.toLocaleString("en-IN", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch {
+      return isoString;
+    }
+  };
+
+  const formatAddressLine = (c) => {
+    const parts = [c.address, c.city, c.pincode].filter((v) => v && String(v).trim());
+    return parts.length > 0 ? parts.join(", ") : "";
   };
 
   return (
@@ -141,7 +171,7 @@ export default function AdminCustomers() {
             gap: "10px",
             fontSize: "14px",
             fontWeight: "500",
-            zIndex: 1000,
+            zIndex: 1200,
           }}
         >
           {toast.type === "error" ? <AlertCircle size={18} /> : <CheckCircle size={18} />}
@@ -204,7 +234,6 @@ export default function AdminCustomers() {
           flexWrap: "wrap",
         }}
       >
-        {/* Search */}
         <form
           onSubmit={handleSearchSubmit}
           style={{
@@ -235,7 +264,6 @@ export default function AdminCustomers() {
           />
         </form>
 
-        {/* Status Filter */}
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <Filter size={16} color="#6b7280" />
           <span style={{ fontSize: "13px", color: "#6b7280", fontWeight: "500" }}>
@@ -297,6 +325,7 @@ export default function AdminCustomers() {
               borderCollapse: "collapse",
               textAlign: "left",
               fontSize: "13px",
+              minWidth: "900px",
             }}
           >
             <thead>
@@ -311,17 +340,18 @@ export default function AdminCustomers() {
                   letterSpacing: "0.05em",
                 }}
               >
-                <th style={{ padding: "14px 20px" }}>Customer</th>
-                <th style={{ padding: "14px 20px" }}>Contact Details</th>
-                <th style={{ padding: "14px 20px" }}>Joined</th>
-                <th style={{ padding: "14px 20px" }}>Status</th>
-                <th style={{ padding: "14px 20px", textAlign: "right" }}>Actions</th>
+                <th style={{ padding: "14px 18px" }}>Customer</th>
+                <th style={{ padding: "14px 18px" }}>Contact Details</th>
+                <th style={{ padding: "14px 18px" }}>Address</th>
+                <th style={{ padding: "14px 18px" }}>Joined</th>
+                <th style={{ padding: "14px 18px" }}>Status</th>
+                <th style={{ padding: "14px 18px", textAlign: "right" }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: "40px", textAlign: "center", color: "#6b7280" }}>
+                  <td colSpan={6} style={{ padding: "40px", textAlign: "center", color: "#6b7280" }}>
                     <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
                       <RefreshCw size={18} className="gv-spin" />
                       <span>Loading customer list...</span>
@@ -330,7 +360,7 @@ export default function AdminCustomers() {
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ padding: "48px 20px", textAlign: "center", color: "#6b7280" }}>
+                  <td colSpan={6} style={{ padding: "48px 20px", textAlign: "center", color: "#6b7280" }}>
                     <Users size={36} color="#9ca3af" style={{ margin: "0 auto 12px" }} />
                     <p style={{ fontWeight: "600", color: "#111827", marginBottom: "4px" }}>
                       No customers found
@@ -345,6 +375,8 @@ export default function AdminCustomers() {
               ) : (
                 customers.map((c) => {
                   const isBusy = actionLoadingId === c.id;
+                  const joinedIso = c.created_at || c.date_joined;
+                  const addr = formatAddressLine(c);
                   return (
                     <tr
                       key={c.id}
@@ -354,60 +386,95 @@ export default function AdminCustomers() {
                       }}
                     >
                       {/* Name & Avatar */}
-                      <td style={{ padding: "16px 20px" }}>
+                      <td style={{ padding: "15px 18px" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                          <div
-                            style={{
-                              width: "38px",
-                              height: "38px",
-                              borderRadius: "50%",
-                              backgroundColor: c.is_active ? "#e8f7ec" : "#fee2e2",
-                              color: c.is_active ? "#15803d" : "#b91c1c",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              fontWeight: "600",
-                              fontSize: "14px",
-                              flexShrink: 0,
-                            }}
-                          >
-                            {(c.full_name || c.email || "U")[0].toUpperCase()}
-                          </div>
+                          {c.profileImage ? (
+                            <img
+                              src={c.profileImage}
+                              alt={c.full_name || c.email}
+                              referrerPolicy="no-referrer"
+                              style={{
+                                width: "38px",
+                                height: "38px",
+                                borderRadius: "50%",
+                                objectFit: "cover",
+                                flexShrink: 0,
+                                border: "1px solid #e5e7eb",
+                              }}
+                            />
+                          ) : (
+                            <div
+                              style={{
+                                width: "38px",
+                                height: "38px",
+                                borderRadius: "50%",
+                                backgroundColor: c.is_active ? "#e8f7ec" : "#fee2e2",
+                                color: c.is_active ? "#15803d" : "#b91c1c",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                fontWeight: "600",
+                                fontSize: "14px",
+                                flexShrink: 0,
+                              }}
+                            >
+                              {(c.full_name || c.email || "U")[0].toUpperCase()}
+                            </div>
+                          )}
                           <div>
                             <div style={{ fontWeight: "600", color: "#111827" }}>
                               {c.full_name || "Anonymous Patron"}
                             </div>
                             <div style={{ fontSize: "11px", color: "#6b7280" }}>
-                              UUID: {c.id.slice(0, 8)}...
+                              ID: {c.id.slice(0, 8)}...
                             </div>
                           </div>
                         </div>
                       </td>
 
                       {/* Contact */}
-                      <td style={{ padding: "16px 20px" }}>
+                      <td style={{ padding: "15px 18px" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#374151" }}>
                           <Mail size={14} color="#9ca3af" />
                           <span>{c.email}</span>
                         </div>
-                        {c.phone && (
-                          <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#6b7280", marginTop: "4px", fontSize: "12px" }}>
-                            <Phone size={13} color="#9ca3af" />
-                            <span>{c.phone}</span>
+                        <div style={{ display: "flex", alignItems: "center", gap: "6px", color: "#6b7280", marginTop: "4px", fontSize: "12px" }}>
+                          <Phone size={13} color="#9ca3af" />
+                          <span>{c.phone || "No phone"}</span>
+                        </div>
+                      </td>
+
+                      {/* Address */}
+                      <td style={{ padding: "15px 18px", maxWidth: "260px" }}>
+                        {addr ? (
+                          <div style={{ display: "flex", alignItems: "flex-start", gap: "6px", color: "#374151", fontSize: "12.5px", lineHeight: 1.4 }}>
+                            <MapPin size={14} color="#15803d" style={{ flexShrink: 0, marginTop: "2px" }} />
+                            <div>
+                              {c.address && <div>{c.address}</div>}
+                              {(c.city || c.pincode) && (
+                                <div style={{ color: "#6b7280", fontSize: "12px" }}>
+                                  {[c.city, c.pincode].filter(Boolean).join(" — ")}
+                                </div>
+                              )}
+                            </div>
                           </div>
+                        ) : (
+                          <span style={{ color: "#9ca3af", fontSize: "12px", fontStyle: "italic" }}>
+                            No address added
+                          </span>
                         )}
                       </td>
 
                       {/* Joined Date */}
-                      <td style={{ padding: "16px 20px", color: "#6b7280" }}>
+                      <td style={{ padding: "15px 18px", color: "#374151", whiteSpace: "nowrap" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                           <Calendar size={14} color="#9ca3af" />
-                          <span>{formatDate(c.date_joined)}</span>
+                          <span>{formatDate(joinedIso)}</span>
                         </div>
                       </td>
 
                       {/* Status */}
-                      <td style={{ padding: "16px 20px" }}>
+                      <td style={{ padding: "15px 18px" }}>
                         {c.is_active ? (
                           <span
                             style={{
@@ -448,60 +515,74 @@ export default function AdminCustomers() {
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding: "16px 20px", textAlign: "right" }}>
-                        {c.is_active ? (
+                      <td style={{ padding: "15px 18px", textAlign: "right", whiteSpace: "nowrap" }}>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
                           <button
-                            onClick={() => handleToggleBlock(c)}
-                            disabled={isBusy}
+                            type="button"
+                            onClick={() => setSelectedCustomer(c)}
+                            title="View full details"
                             style={{
                               display: "inline-flex",
                               alignItems: "center",
-                              gap: "6px",
-                              padding: "6px 12px",
+                              gap: "5px",
+                              padding: "6px 10px",
                               borderRadius: "6px",
-                              border: "1px solid #fecaca",
-                              backgroundColor: "#fff5f5",
-                              color: "#dc2626",
+                              border: "1px solid #d1d5db",
+                              backgroundColor: "#ffffff",
+                              color: "#374151",
                               fontSize: "12px",
                               fontWeight: "600",
-                              cursor: isBusy ? "not-allowed" : "pointer",
-                              transition: "all 0.15s ease",
+                              cursor: "pointer",
                             }}
                           >
-                            {isBusy ? (
-                              <RefreshCw size={13} className="gv-spin" />
-                            ) : (
-                              <Ban size={13} />
-                            )}
-                            <span>Block User</span>
+                            <Eye size={13} />
+                            <span>Details</span>
                           </button>
-                        ) : (
-                          <button
-                            onClick={() => handleToggleBlock(c)}
-                            disabled={isBusy}
-                            style={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: "6px",
-                              padding: "6px 12px",
-                              borderRadius: "6px",
-                              border: "1px solid #bbf7d0",
-                              backgroundColor: "#f0fdf4",
-                              color: "#16a34a",
-                              fontSize: "12px",
-                              fontWeight: "600",
-                              cursor: isBusy ? "not-allowed" : "pointer",
-                              transition: "all 0.15s ease",
-                            }}
-                          >
-                            {isBusy ? (
-                              <RefreshCw size={13} className="gv-spin" />
-                            ) : (
-                              <Check size={13} />
-                            )}
-                            <span>Unblock</span>
-                          </button>
-                        )}
+
+                          {c.is_active ? (
+                            <button
+                              onClick={() => handleToggleBlock(c)}
+                              disabled={isBusy}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "6px 12px",
+                                borderRadius: "6px",
+                                border: "1px solid #fecaca",
+                                backgroundColor: "#fff5f5",
+                                color: "#dc2626",
+                                fontSize: "12px",
+                                fontWeight: "600",
+                                cursor: isBusy ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              {isBusy ? <RefreshCw size={13} className="gv-spin" /> : <Ban size={13} />}
+                              <span>Block</span>
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleToggleBlock(c)}
+                              disabled={isBusy}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
+                                padding: "6px 12px",
+                                borderRadius: "6px",
+                                border: "1px solid #bbf7d0",
+                                backgroundColor: "#f0fdf4",
+                                color: "#16a34a",
+                                fontSize: "12px",
+                                fontWeight: "600",
+                                cursor: isBusy ? "not-allowed" : "pointer",
+                              }}
+                            >
+                              {isBusy ? <RefreshCw size={13} className="gv-spin" /> : <Check size={13} />}
+                              <span>Unblock</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -572,6 +653,227 @@ export default function AdminCustomers() {
           </div>
         )}
       </div>
+
+      {/* Customer Detail Modal */}
+      {selectedCustomer && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedCustomer(null);
+          }}
+          style={{
+            position: "fixed",
+            inset: 0,
+            backgroundColor: "rgba(15, 23, 42, 0.55)",
+            backdropFilter: "blur(3px)",
+            zIndex: 1100,
+            display: "grid",
+            placeItems: "center",
+            padding: "16px",
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            style={{
+              backgroundColor: "#ffffff",
+              borderRadius: "14px",
+              width: "100%",
+              maxWidth: "540px",
+              maxHeight: "90vh",
+              overflowY: "auto",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.25)",
+            }}
+          >
+            {/* Modal Header */}
+            <div
+              style={{
+                padding: "18px 22px",
+                borderBottom: "1px solid #e5e7eb",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "12px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                {selectedCustomer.profileImage ? (
+                  <img
+                    src={selectedCustomer.profileImage}
+                    alt={selectedCustomer.full_name || selectedCustomer.email}
+                    referrerPolicy="no-referrer"
+                    style={{
+                      width: "48px",
+                      height: "48px",
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                      border: "1px solid #e5e7eb",
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: "48px",
+                      height: "48px",
+                      borderRadius: "50%",
+                      backgroundColor: selectedCustomer.is_active ? "#e8f7ec" : "#fee2e2",
+                      color: selectedCustomer.is_active ? "#15803d" : "#b91c1c",
+                      display: "grid",
+                      placeItems: "center",
+                      fontWeight: 700,
+                      fontSize: "18px",
+                    }}
+                  >
+                    {(selectedCustomer.full_name || selectedCustomer.email || "U")[0].toUpperCase()}
+                  </div>
+                )}
+                <div>
+                  <h2 style={{ margin: 0, fontSize: "17px", fontWeight: 700, color: "#111827" }}>
+                    {selectedCustomer.full_name || "Anonymous Patron"}
+                  </h2>
+                  <div style={{ fontSize: "12px", color: "#6b7280", fontFamily: "monospace" }}>
+                    {selectedCustomer.id}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCustomer(null)}
+                style={{ background: "none", border: "none", cursor: "pointer", padding: "4px", color: "#6b7280" }}
+                aria-label="Close customer details"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div style={{ padding: "20px 22px", display: "flex", flexDirection: "column", gap: "16px", fontSize: "13.5px" }}>
+              {/* Status */}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 14px", borderRadius: "10px", backgroundColor: "#f8fafc", border: "1px solid #e5e7eb" }}>
+                <span style={{ fontWeight: 600, color: "#475569" }}>Account Status</span>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "5px",
+                    padding: "4px 10px",
+                    borderRadius: "9999px",
+                    backgroundColor: selectedCustomer.is_active ? "#dcfce7" : "#fee2e2",
+                    color: selectedCustomer.is_active ? "#166534" : "#991b1b",
+                    fontWeight: 700,
+                    fontSize: "12px",
+                  }}
+                >
+                  {selectedCustomer.is_active ? <CheckCircle size={13} /> : <XCircle size={13} />}
+                  {selectedCustomer.is_active ? "Active" : "Blocked"}
+                </span>
+              </div>
+
+              {/* Contact */}
+              <div style={{ padding: "14px", borderRadius: "10px", border: "1px solid #e5e7eb", display: "flex", flexDirection: "column", gap: "10px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>
+                  Contact Information
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#111827" }}>
+                  <Mail size={15} color="#15803d" />
+                  <span>{selectedCustomer.email}</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#111827" }}>
+                  <Phone size={15} color="#15803d" />
+                  <span>{selectedCustomer.phone || "Not provided"}</span>
+                </div>
+              </div>
+
+              {/* Address */}
+              <div style={{ padding: "14px", borderRadius: "10px", border: "1px solid #e5e7eb", display: "flex", flexDirection: "column", gap: "8px" }}>
+                <div style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748b" }}>
+                  Delivery Address
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", color: "#111827", lineHeight: 1.5 }}>
+                  <MapPin size={15} color="#15803d" style={{ marginTop: "3px", flexShrink: 0 }} />
+                  <div>
+                    <div><strong>Address:</strong> {selectedCustomer.address || "Not provided"}</div>
+                    <div><strong>City:</strong> {selectedCustomer.city || "Not provided"}</div>
+                    <div><strong>Pincode:</strong> {selectedCustomer.pincode || "Not provided"}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dates */}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+                <div style={{ padding: "12px 14px", borderRadius: "10px", border: "1px solid #e5e7eb" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", color: "#64748b", marginBottom: "4px" }}>
+                    <Calendar size={13} /> Joined Date
+                  </div>
+                  <div style={{ fontWeight: 600, color: "#111827" }}>
+                    {formatDateTime(selectedCustomer.created_at || selectedCustomer.date_joined)}
+                  </div>
+                </div>
+
+                <div style={{ padding: "12px 14px", borderRadius: "10px", border: "1px solid #e5e7eb" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", color: "#64748b", marginBottom: "4px" }}>
+                    <Clock size={13} /> Last Updated
+                  </div>
+                  <div style={{ fontWeight: 600, color: "#111827" }}>
+                    {formatDateTime(selectedCustomer.updated_at)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div
+              style={{
+                padding: "14px 22px",
+                borderTop: "1px solid #e5e7eb",
+                backgroundColor: "#f8fafc",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => handleToggleBlock(selectedCustomer)}
+                disabled={actionLoadingId === selectedCustomer.id}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "8px 14px",
+                  borderRadius: "8px",
+                  border: selectedCustomer.is_active ? "1px solid #fecaca" : "1px solid #bbf7d0",
+                  backgroundColor: selectedCustomer.is_active ? "#fff5f5" : "#f0fdf4",
+                  color: selectedCustomer.is_active ? "#dc2626" : "#16a34a",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                {selectedCustomer.is_active ? <Ban size={14} /> : <Check size={14} />}
+                <span>{selectedCustomer.is_active ? "Block User" : "Unblock User"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedCustomer(null)}
+                style={{
+                  padding: "8px 16px",
+                  borderRadius: "8px",
+                  border: "1px solid #d1d5db",
+                  backgroundColor: "#ffffff",
+                  color: "#374151",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

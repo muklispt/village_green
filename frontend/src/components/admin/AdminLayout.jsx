@@ -9,7 +9,7 @@ import {
   ShieldCheck,
   ChevronRight,
   ShoppingBag,
-  FolderTree,
+  FolderTree, Tag, Ticket,
   Menu,
   X,
 } from "lucide-react";
@@ -50,8 +50,8 @@ export default function AdminLayout({ children }) {
     },
     {
       label: "Customers",
-      path: "/admin/customers",
-      icon: Users,
+      path: "/admin/customers", icon: Users }, { label: "Offers", path: "/admin/offers", icon: Tag }, { label: "Coupons", path: "/admin/coupons",
+      icon: Ticket,
     },
   ];
 
@@ -67,6 +67,8 @@ export default function AdminLayout({ children }) {
     if (location.pathname.includes("/admin/categories")) return "Category Management";
     if (location.pathname.includes("/admin/products")) return "Product Management";
     if (location.pathname.includes("/admin/customers")) return "Customer Management";
+    if (location.pathname.includes("/admin/offers")) return "Offers Management";
+    if (location.pathname.includes("/admin/coupons")) return "Coupons Management";
     return "Dashboard Overview";
   };
 

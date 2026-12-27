@@ -1,21 +1,192 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
   Leaf,
   ArrowRight,
   ShieldCheck,
   Truck,
-  HeartHandshake,
-  Sparkles,
-  ShoppingBag,
-  Award,
+  ShoppingCart,
   RefreshCw,
+  Sprout,
+  Apple,
+  Wheat,
+  Milk,
+  Droplets,
+  Flower2,
+  MousePointerClick,
+  Lock,
+  Star,
+  Check,
+  AlertCircle,
+  Loader2,
+  Sparkles,
 } from "lucide-react";
 import Navbar from "../../components/layout/Navbar";
 import Footer from "../../components/layout/Footer";
-import ProductCard from "../../components/product/ProductCard";
-import CategoryCard from "../../components/product/CategoryCard";
-import { getCategories, getProducts } from "../../services/productService";
+import useCart from "../../context/CartContext";
+import {
+  getCategories,
+  getProducts,
+  resolveImageUrl,
+  formatPrice,
+} from "../../services/productService";
+import "./Home.css";
+
+function getCategoryIcon(name = "") {
+  const n = name.toLowerCase();
+  if (n.includes("veg") || n.includes("green") || n.includes("leaf")) return Sprout;
+  if (n.includes("fruit") || n.includes("berry") || n.includes("orchard")) return Apple;
+  if (n.includes("grain") || n.includes("pulse") || n.includes("rice") || n.includes("wheat")) return Wheat;
+  if (n.includes("dairy") || n.includes("milk") || n.includes("cheese") || n.includes("ghee")) return Milk;
+  if (n.includes("honey") || n.includes("oil") || n.includes("liquid")) return Droplets;
+  if (n.includes("herb") || n.includes("spice") || n.includes("flower")) return Flower2;
+  return Leaf;
+}
+
+const TESTIMONIALS = [
+  {
+    initials: "SC",
+    name: "Sarah Chen",
+    role: "Verified Subscriber",
+    quote:
+      "The vegetables taste completely different from supermarket produce — so fresh and crisp! Knowing exactly which farm grew our food makes dinner time feel so much more connected.",
+  },
+  {
+    initials: "MR",
+    name: "Marcus Roberts",
+    role: "Loyal Customer",
+    quote:
+      "The weekly farm box has transformed how our family eats. The raw honey and fresh orchard picks are exceptional quality. Delivery is always punctual and polite.",
+  },
+  {
+    initials: "EL",
+    name: "Elena Larson",
+    role: "Verified Subscriber",
+    quote:
+      "Absolute game changer for clean eating. Customer support is incredible, and the traceability features let us see the exact harvest logs for our produce.",
+  },
+];
+
+function HomeProductCard({ product }) {
+  const { addToCart } = useCart();
+  const [isAdding, setIsAdding] = useState(false);
+
+  const inStock =
+    product.is_in_stock !== undefined
+      ? Boolean(product.is_in_stock)
+      : Number(product.stock_quantity) > 0;
+
+  const rawImage =
+    product.primary_image ||
+    (Array.isArray(product.images) && product.images.length > 0
+      ? typeof product.images[0] === "string"
+        ? product.images[0]
+        : product.images[0]?.image || product.images[0]?.url
+      : null) ||
+    product.product_img;
+
+  const imageUrl = resolveImageUrl(rawImage);
+  const priceText = formatPrice(product.price);
+  const unitText = product.unit ? `/ ${product.unit}` : "";
+
+  const handleQuickAdd = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!inStock || isAdding) return;
+
+    let targetVariant = null;
+    if (
+      product.has_variants &&
+      Array.isArray(product.variants) &&
+      product.variants.length > 0
+    ) {
+      targetVariant =
+        product.variants.find(
+          (v) => (v.stock_quantity || 0) > 0 && v.is_active !== false
+        ) || product.variants[0];
+    }
+
+    try {
+      setIsAdding(true);
+      await addToCart(product, 1, targetVariant);
+    } finally {
+      setIsAdding(false);
+    }
+  };
+
+  return (
+    <article className="gvh-prod-card">
+      <Link to={`/products/${product.id}`} className="gvh-prod-media">
+        <img
+          src={imageUrl}
+          alt={product.name}
+          className="gvh-prod-img"
+          loading="lazy"
+          onError={(e) => {
+            e.target.onerror = null;
+            e.target.src =
+              "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=600&q=80";
+          }}
+        />
+        <span
+          className={`gvh-prod-badge ${inStock ? "" : "gvh-prod-badge--soldout"}`}
+        >
+          {inStock ? "Organic" : "Sold Out"}
+        </span>
+      </Link>
+
+      <div className="gvh-prod-body">
+        <span className="gvh-prod-origin">
+          {product.category_name || "Green Village Farm"}
+        </span>
+
+        <h3 className="gvh-prod-title">
+          <Link to={`/products/${product.id}`}>{product.name}</Link>
+        </h3>
+
+        <div className={`gvh-prod-meta-row ${inStock ? "" : "is-out"}`}>
+          {inStock ? (
+            <>
+              <Check size={13} aria-hidden="true" />
+              <span>
+                {product.has_variants
+                  ? "Fresh stock • Multiple sizes"
+                  : `In stock (${product.stock_quantity} ${product.unit || "left"})`}
+              </span>
+            </>
+          ) : (
+            <>
+              <AlertCircle size={13} aria-hidden="true" />
+              <span>Currently unavailable</span>
+            </>
+          )}
+        </div>
+
+        <div className="gvh-prod-footer">
+          <div className="gvh-prod-price-wrap">
+            <span className="gvh-prod-price">{priceText}</span>
+            {unitText && <span className="gvh-prod-unit">{unitText}</span>}
+          </div>
+
+          <button
+            type="button"
+            className="gvh-prod-cart-btn"
+            onClick={handleQuickAdd}
+            disabled={!inStock || isAdding}
+            aria-label={`Add ${product.name} to basket`}
+            title={inStock ? "Add to basket" : "Out of stock"}
+          >
+            {isAdding ? (
+              <Loader2 size={17} className="gv-spin" aria-hidden="true" />
+            ) : (
+              <ShoppingCart size={17} aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 export default function Home() {
   const [categories, setCategories] = useState([]);
@@ -26,7 +197,6 @@ export default function Home() {
   const [errorCategories, setErrorCategories] = useState(null);
   const [errorProducts, setErrorProducts] = useState(null);
 
-  // Fetch categories
   useEffect(() => {
     let isMounted = true;
     async function loadCategories() {
@@ -34,8 +204,8 @@ export default function Home() {
         setLoadingCategories(true);
         setErrorCategories(null);
         const data = await getCategories();
-        if (isMounted) setCategories(data);
-      } catch (err) {
+        if (isMounted) setCategories(Array.isArray(data) ? data : []);
+      } catch {
         if (isMounted) setErrorCategories("Unable to load produce categories.");
       } finally {
         if (isMounted) setLoadingCategories(false);
@@ -47,7 +217,6 @@ export default function Home() {
     };
   }, []);
 
-  // Fetch products
   useEffect(() => {
     let isMounted = true;
     async function loadProducts() {
@@ -55,8 +224,8 @@ export default function Home() {
         setLoadingProducts(true);
         setErrorProducts(null);
         const data = await getProducts();
-        if (isMounted) setProducts(data.results || []);
-      } catch (err) {
+        if (isMounted) setProducts(data?.results || []);
+      } catch {
         if (isMounted) setErrorProducts("Unable to load featured products.");
       } finally {
         if (isMounted) setLoadingProducts(false);
@@ -68,148 +237,164 @@ export default function Home() {
     };
   }, []);
 
-  // Filter products by selected tab
-  const filteredProducts =
-    selectedCategoryTab === "all"
-      ? products
-      : products.filter(
-          (p) =>
-            p.product_category === selectedCategoryTab ||
-            p.product_category?.id === selectedCategoryTab
-        );
+  const productCountByCategory = useMemo(() => {
+    const map = {};
+    products.forEach((p) => {
+      const cid =
+        typeof p.product_category === "object"
+          ? p.product_category?.id
+          : p.product_category;
+      if (cid != null) {
+        map[cid] = (map[cid] || 0) + 1;
+      }
+    });
+    return map;
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const list =
+      selectedCategoryTab === "all"
+        ? products
+        : products.filter(
+            (p) =>
+              p.product_category === selectedCategoryTab ||
+              p.product_category?.id === selectedCategoryTab
+          );
+    return list;
+  }, [products, selectedCategoryTab]);
+
+  const displayedCategories = categories.slice(0, 6);
+  const filterCategories = categories.slice(0, 4);
 
   return (
-    <div className="gv-page-wrapper">
+    <div className="gvh-page">
       <Navbar />
 
-      <main className="gv-main-content">
-        {/* HERO SECTION */}
-        <section className="gv-home-hero">
-          <div className="gv-hero-grid">
-            <div className="gv-hero-copy">
-              <div className="gv-home-badge">
-                <Leaf size={16} />
-                <span>100% Certified Organic • Direct From Growers</span>
-              </div>
-
-              <h1 className="gv-home-title">
-                Direct from Farm to Your Table
-              </h1>
-
-              <p className="gv-home-subtitle">
-                Experience wholesome, naturally ripened agricultural produce sourced directly
-                from regenerative family farms. Harvested at dawn, pre-chilled with zero middlemen markup,
-                and delivered directly to your doorstep.
-              </p>
-
-              <div className="gv-home-actions">
-                <Link to="/products" className="gv-home-cta-primary">
-                  <span>Shop Products</span>
-                  <ShoppingBag size={18} />
-                </Link>
-                <Link to="/categories" className="gv-home-cta-secondary">
-                  <span>Explore Categories</span>
-                  <ArrowRight size={18} />
-                </Link>
-              </div>
-
-              {/* Trust Metrics */}
-              <div className="gv-hero-stats">
-                <div className="gv-hero-stat-item">
-                  <span className="gv-stat-number">100%</span>
-                  <span className="gv-stat-label">Organic Certified</span>
+      <main className="gvh-main">
+        {/* 1. HERO SECTION */}
+        <section className="gvh-hero">
+          <div className="gvh-container">
+            <div className="gvh-hero-grid">
+              <div className="gvh-hero-copy">
+                <div className="gvh-hero-pill">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  <span>Certified 100% Organic Supply Chain</span>
                 </div>
-                <div className="gv-hero-stat-divider" />
-                <div className="gv-hero-stat-item">
-                  <span className="gv-stat-number">&lt; 24h</span>
-                  <span className="gv-stat-label">Harvest to Delivery</span>
+
+                <h1 className="gvh-hero-title">
+                  Direct from Farm to Your Table
+                </h1>
+
+                <p className="gvh-hero-subtitle">
+                  Experience the absolute freshest produce, sustainably grown by
+                  local farmers who care about the soil, the community, and your
+                  family’s health.
+                </p>
+
+                <div className="gvh-hero-actions">
+                  <Link to="/products" className="gvh-btn gvh-btn--primary">
+                    <span>Shop Products</span>
+                    <ArrowRight size={17} aria-hidden="true" />
+                  </Link>
+                  <Link to="/categories" className="gvh-btn gvh-btn--muted">
+                    <span>Explore Categories</span>
+                  </Link>
                 </div>
-                <div className="gv-hero-stat-divider" />
-                <div className="gv-hero-stat-item">
-                  <span className="gv-stat-number">85%</span>
-                  <span className="gv-stat-label">Direct Farm Payout</span>
+
+                <div className="gvh-hero-stats">
+                  <div className="gvh-stat">
+                    <span className="gvh-stat-value">150+</span>
+                    <span className="gvh-stat-label">Local Farms</span>
+                  </div>
+                  <div className="gvh-stat">
+                    <span className="gvh-stat-value">100%</span>
+                    <span className="gvh-stat-label">Chemical Free</span>
+                  </div>
+                  <div className="gvh-stat">
+                    <span className="gvh-stat-value">24h</span>
+                    <span className="gvh-stat-label">Harvest to Door</span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="gv-hero-visual">
-              <div className="gv-hero-card-img-wrap">
+              <div className="gvh-hero-media">
                 <img
-                  src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=80"
-                  alt="Fresh farm organic harvest"
-                  className="gv-hero-main-img"
+                  src="https://images.unsplash.com/photo-1592921870789-04563d55041c?auto=format&fit=crop&w=1200&q=80"
+                  alt="Fresh organic vegetables and tomatoes growing on the farm"
+                  className="gvh-hero-img"
                 />
-                <div className="gv-hero-floating-badge gv-hero-floating-badge--top">
-                  <ShieldCheck size={18} className="gv-floating-badge-icon" />
-                  <div>
-                    <strong>Pesticide Free</strong>
-                    <span>Verified lab testing</span>
+                <div className="gvh-hero-farm-card">
+                  <div className="gvh-hero-farm-left">
+                    <div className="gvh-hero-farm-icon" aria-hidden="true">
+                      <Leaf size={19} />
+                    </div>
+                    <div className="gvh-hero-farm-meta">
+                      <strong>Sunny Valley Farm</strong>
+                      <span>Harvested 4 hours ago</span>
+                    </div>
                   </div>
-                </div>
-                <div className="gv-hero-floating-badge gv-hero-floating-badge--bottom">
-                  <Truck size={18} className="gv-floating-badge-icon" />
-                  <div>
-                    <strong>Cold-Chain Protected</strong>
-                    <span>Farm gate to doorstep</span>
-                  </div>
+                  <span className="gvh-grade-badge">Grade A</span>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* EXPLORE CATEGORIES SECTION */}
-        <section className="gv-section gv-section--categories">
-          <div className="gv-container">
-            <div className="gv-section-header">
+        {/* 2. EXPLORE CATEGORIES */}
+        <section id="farms" className="gvh-section gvh-section--white">
+          <div className="gvh-container">
+            <div className="gvh-section-head">
               <div>
-                <span className="gv-section-eyebrow">Fresh Agricultural Selection</span>
-                <h2 className="gv-section-title">Explore Categories</h2>
-                <p className="gv-section-desc">
-                  Browse harvest offerings organized by agricultural category.
-                </p>
+                <span className="gvh-eyebrow">Browse Collections</span>
+                <h2 className="gvh-section-title">Explore Categories</h2>
               </div>
-              <Link to="/categories" className="gv-link-view-all">
-                <span>View all categories</span>
-                <ArrowRight size={16} />
-              </Link>
+              <p className="gvh-section-aside">
+                Handpicked categories featuring sustainably harvested foods
+                straight from our trusted local partner farms.
+              </p>
             </div>
 
             {loadingCategories ? (
-              <div className="gv-cards-skeleton-grid">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="gv-skeleton-card" />
+              <div className="gvh-cat-grid">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div key={n} className="gvh-skeleton gvh-skeleton--cat" />
                 ))}
               </div>
             ) : errorCategories ? (
-              <div className="gv-error-banner">
+              <div className="gvh-state-box">
                 <p>{errorCategories}</p>
                 <button
                   type="button"
-                  className="gv-btn-retry"
+                  className="gvh-btn gvh-btn--primary"
                   onClick={() => window.location.reload()}
                 >
-                  <RefreshCw size={14} /> Retry
+                  <RefreshCw size={15} /> Retry
                 </button>
               </div>
-            ) : categories.length === 0 ? (
-              <div className="gv-empty-state">
+            ) : displayedCategories.length === 0 ? (
+              <div className="gvh-state-box">
                 <p>No categories currently available.</p>
               </div>
             ) : (
-              <div className="gv-category-grid">
-                {categories.map((cat) => {
-                  const count = products.filter(
-                    (p) =>
-                      p.product_category === cat.id ||
-                      p.product_category?.id === cat.id
-                  ).length;
+              <div className="gvh-cat-grid">
+                {displayedCategories.map((cat) => {
+                  const Icon = getCategoryIcon(cat.name);
+                  const count =
+                    cat.products_count ?? productCountByCategory[cat.id] ?? 0;
                   return (
-                    <CategoryCard
+                    <Link
                       key={cat.id}
-                      category={cat}
-                      productCount={count}
-                    />
+                      to={`/products?category=${cat.id}`}
+                      className="gvh-cat-card"
+                    >
+                      <div className="gvh-cat-icon-box" aria-hidden="true">
+                        <Icon size={24} strokeWidth={1.9} />
+                      </div>
+                      <h3 className="gvh-cat-name">{cat.name}</h3>
+                      <span className="gvh-cat-count">
+                        {count} {count === 1 ? "item" : "items"}
+                      </span>
+                    </Link>
                   );
                 })}
               </div>
@@ -217,47 +402,40 @@ export default function Home() {
           </div>
         </section>
 
-        {/* FEATURED PRODUCTS SECTION */}
-        <section className="gv-section gv-section--products">
-          <div className="gv-container">
-            <div className="gv-section-header">
+        {/* 3. FEATURED PRODUCTS */}
+        <section className="gvh-section gvh-section--surface">
+          <div className="gvh-container">
+            <div className="gvh-section-head">
               <div>
-                <span className="gv-section-eyebrow">Today’s Orchard Picks</span>
-                <h2 className="gv-section-title">Featured Products</h2>
-                <p className="gv-section-desc">
-                  Naturally ripened, peak-season fruits and farm fresh produce.
-                </p>
+                <span className="gvh-eyebrow">Fresh Harvest</span>
+                <h2 className="gvh-section-title">Featured Products</h2>
               </div>
 
-              {/* Category Filter Tabs */}
-              {categories.length > 0 && (
-                <div className="gv-tabs-wrap" role="tablist">
+              {filterCategories.length > 0 && (
+                <div className="gvh-filter-pills" role="tablist" aria-label="Filter featured products">
                   <button
                     type="button"
-                    className={`gv-tab-btn ${selectedCategoryTab === "all" ? "is-active" : ""}`}
-                    onClick={() => setSelectedCategoryTab("all")}
                     role="tab"
                     aria-selected={selectedCategoryTab === "all"}
+                    className={`gvh-pill-tab ${
+                      selectedCategoryTab === "all" ? "is-active" : ""
+                    }`}
+                    onClick={() => setSelectedCategoryTab("all")}
                   >
-                    All Harvests ({products.length})
+                    All
                   </button>
-                  {categories.map((cat) => {
-                    const isSelected = selectedCategoryTab === cat.id;
-                    const catCount = products.filter(
-                      (p) =>
-                        p.product_category === cat.id ||
-                        p.product_category?.id === cat.id
-                    ).length;
+                  {filterCategories.map((cat) => {
+                    const isActive = selectedCategoryTab === cat.id;
                     return (
                       <button
                         key={cat.id}
                         type="button"
-                        className={`gv-tab-btn ${isSelected ? "is-active" : ""}`}
-                        onClick={() => setSelectedCategoryTab(cat.id)}
                         role="tab"
-                        aria-selected={isSelected}
+                        aria-selected={isActive}
+                        className={`gvh-pill-tab ${isActive ? "is-active" : ""}`}
+                        onClick={() => setSelectedCategoryTab(cat.id)}
                       >
-                        {cat.name} ({catCount})
+                        {cat.name}
                       </button>
                     );
                   })}
@@ -266,127 +444,186 @@ export default function Home() {
             </div>
 
             {loadingProducts ? (
-              <div className="gv-products-skeleton-grid">
-                {[1, 2, 3].map((n) => (
-                  <div key={n} className="gv-skeleton-product-card" />
+              <div className="gvh-prod-grid">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="gvh-skeleton gvh-skeleton--prod" />
                 ))}
               </div>
             ) : errorProducts ? (
-              <div className="gv-error-banner">
+              <div className="gvh-state-box">
                 <p>{errorProducts}</p>
                 <button
                   type="button"
-                  className="gv-btn-retry"
+                  className="gvh-btn gvh-btn--primary"
                   onClick={() => window.location.reload()}
                 >
-                  <RefreshCw size={14} /> Retry
+                  <RefreshCw size={15} /> Retry
                 </button>
               </div>
             ) : filteredProducts.length === 0 ? (
-              <div className="gv-empty-state">
+              <div className="gvh-state-box">
                 <p>No products found in this category.</p>
-                <Link to="/products" className="gv-btn gv-btn--primary">
+                <Link to="/products" className="gvh-btn gvh-btn--primary">
                   Browse All Products
                 </Link>
               </div>
             ) : (
-              <div className="gv-products-grid">
-                {filteredProducts.map((prod) => (
-                  <ProductCard key={prod.id} product={prod} />
+              <div className="gvh-prod-grid">
+                {filteredProducts.slice(0, 8).map((prod) => (
+                  <HomeProductCard key={prod.id} product={prod} />
                 ))}
               </div>
             )}
           </div>
         </section>
 
-        {/* SEASONAL HARVEST PROMO BANNER */}
-        <section className="gv-section gv-section--promo">
-          <div className="gv-container">
-            <div className="gv-promo-banner">
-              <div className="gv-promo-content">
-                <span className="gv-promo-pill">
-                  <Sparkles size={14} /> Harvest of the Season
+        {/* 4. PROMO BANNER */}
+        <section className="gvh-section gvh-section--white">
+          <div className="gvh-container">
+            <div className="gvh-promo-banner">
+              <div>
+                <span className="gvh-promo-pill">
+                  <Sparkles size={13} aria-hidden="true" />
+                  <span>Seasonal Harvest Special</span>
                 </span>
-                <h2 className="gv-promo-title">
-                  Fresh Indian Pears &amp; Exotic Red Dragon Fruit
+                <h2 className="gvh-promo-title">
+                  Get 20% Off Your First Farm Box Subscription
                 </h2>
-                <p className="gv-promo-text">
-                  Picked at optimal ripeness from local partner orchards. Crunchy texture,
-                  naturally high in micronutrients, and handled with zero chemical post-harvest baths.
+                <p className="gvh-promo-desc">
+                  Curated weekly selections of seasonal vegetables, orchard
+                  fruits, and farm-fresh produce delivered right to your
+                  doorstep with zero delivery fees.
                 </p>
-                <div className="gv-promo-actions">
-                  <Link to="/products" className="gv-btn gv-btn--light">
-                    <span>Order Seasonal Box</span>
-                    <ArrowRight size={16} />
+                <div className="gvh-promo-actions">
+                  <Link to="/products" className="gvh-btn gvh-btn--light">
+                    <span>Claim Offer Now</span>
                   </Link>
+                  <span className="gvh-promo-code">
+                    Use code: <strong>HARVEST20</strong>
+                  </span>
                 </div>
               </div>
-              <div className="gv-promo-graphic">
+
+              <div className="gvh-promo-media">
                 <img
-                  src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=700&q=80"
-                  alt="Harvest fruit basket"
-                  className="gv-promo-img"
+                  src="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=80"
+                  alt="Curated wooden weekly farm harvest box"
+                  className="gvh-promo-img"
+                  loading="lazy"
                 />
+                <div className="gvh-promo-price-tag">
+                  <span className="gvh-promo-price-label">Weekly Farm Box</span>
+                  <div className="gvh-promo-price-values">
+                    <strong>₹799</strong>
+                    <s>₹999</s>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* WHY CHOOSE GREEN VILLAGE */}
-        <section id="about" className="gv-section gv-section--why">
-          <div className="gv-container">
-            <div className="gv-section-header gv-text-center">
-              <span className="gv-section-eyebrow">Our Sustainable Promise</span>
-              <h2 className="gv-section-title">Why Choose Green Village</h2>
-              <p className="gv-section-desc">
-                Rethinking modern food systems from soil fertility to doorstep nutrition.
+        {/* 5. WHY CHOOSE US */}
+        <section id="traceability" className="gvh-section gvh-section--surface">
+          <div className="gvh-container">
+            <div
+              id="about"
+              className="gvh-section-head gvh-section-head--center"
+            >
+              <span className="gvh-eyebrow">The Green Village Standard</span>
+              <h2 className="gvh-section-title">Why Choose Us</h2>
+              <p className="gvh-section-desc-center">
+                We bridge the gap between conscientious farmers and mindful
+                consumers through complete transparency and absolute quality.
               </p>
             </div>
 
-            <div className="gv-home-highlights">
-              <div className="gv-home-highlight-card">
-                <div className="gv-highlight-icon-wrap">
-                  <ShieldCheck className="gv-highlight-icon" size={26} />
+            <div className="gvh-why-grid">
+              <div className="gvh-why-card">
+                <div className="gvh-why-icon-box" aria-hidden="true">
+                  <ShieldCheck size={24} />
                 </div>
-                <h3>100% Certified Organic</h3>
+                <h3>Trusted Products</h3>
                 <p>
-                  Zero synthetic pesticides, zero GMOs, and zero chemical preservatives. Every partner
-                  farm undergoes regular soil audits.
+                  Sourced exclusively from verified organic farms practicing
+                  sustainable regenerative agriculture.
                 </p>
               </div>
 
-              <div className="gv-home-highlight-card">
-                <div className="gv-highlight-icon-wrap">
-                  <Truck className="gv-highlight-icon" size={26} />
+              <div className="gvh-why-card">
+                <div className="gvh-why-icon-box" aria-hidden="true">
+                  <MousePointerClick size={24} />
                 </div>
-                <h3>Dawn-to-Doorstep Freshness</h3>
+                <h3>Easy Ordering</h3>
                 <p>
-                  Fruits and vegetables are harvested at sunrise and packed into temperature-controlled
-                  cold vans to lock in vitamins and crunch.
+                  Seamless web experience with instant cart management and
+                  flexible checkout options.
                 </p>
               </div>
 
-              <div className="gv-home-highlight-card">
-                <div className="gv-highlight-icon-wrap">
-                  <HeartHandshake className="gv-highlight-icon" size={26} />
+              <div className="gvh-why-card">
+                <div className="gvh-why-icon-box" aria-hidden="true">
+                  <Lock size={24} />
                 </div>
-                <h3>Fair Agricultural Economics</h3>
+                <h3>Secure Payment</h3>
                 <p>
-                  By eliminating distribution middlemen, 85% of retail revenue flows directly back
-                  to the family farmers who nurtured the crop.
+                  Protected transactions with Razorpay UPI, cards, and Cash on
+                  Delivery for complete privacy.
                 </p>
               </div>
 
-              <div className="gv-home-highlight-card">
-                <div className="gv-highlight-icon-wrap">
-                  <Award className="gv-highlight-icon" size={26} />
+              <div className="gvh-why-card">
+                <div className="gvh-why-icon-box" aria-hidden="true">
+                  <Truck size={24} />
                 </div>
-                <h3>Full Batch Traceability</h3>
+                <h3>Reliable Delivery</h3>
                 <p>
-                  Scan the farm origin tag to view grower notes, harvest timestamp, and soil health
-                  certificates for every single order.
+                  Temperature-controlled cold chain logistics ensuring peak
+                  freshness upon arrival.
                 </p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 6. TESTIMONIALS */}
+        <section className="gvh-section gvh-section--white">
+          <div className="gvh-container">
+            <div className="gvh-section-head">
+              <div>
+                <span className="gvh-eyebrow">Testimonials</span>
+                <h2 className="gvh-section-title">What Our Customers Say</h2>
+              </div>
+              <div className="gvh-rating-summary">
+                <div className="gvh-stars" aria-label="4.9 out of 5 stars">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Star key={i} size={16} fill="#eab308" stroke="#eab308" />
+                  ))}
+                </div>
+                <span>4.9 / 5.0 Overall Rating</span>
+              </div>
+            </div>
+
+            <div className="gvh-testi-grid">
+              {TESTIMONIALS.map((item) => (
+                <article key={item.initials} className="gvh-testi-card">
+                  <div className="gvh-stars" aria-hidden="true">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Star key={i} size={15} fill="#eab308" stroke="#eab308" />
+                    ))}
+                  </div>
+                  <p className="gvh-testi-quote">“{item.quote}”</p>
+                  <div className="gvh-testi-author">
+                    <div className="gvh-testi-avatar" aria-hidden="true">
+                      {item.initials}
+                    </div>
+                    <div className="gvh-testi-author-info">
+                      <strong>{item.name}</strong>
+                      <span>{item.role}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           </div>
         </section>

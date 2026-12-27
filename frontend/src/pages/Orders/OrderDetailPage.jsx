@@ -648,7 +648,19 @@ export default function OrderDetailPage() {
                     <span>Subtotal</span>
                     <span>{formatPrice(order.subtotal)}</span>
                   </div>
-                  {parseFloat(order.discount_amount) > 0 && (
+                  {parseFloat(order.offer_discount) > 0 && (
+                    <div className="gv-payment-summary-row is-discount">
+                      <span>Automatic Offer Discount</span>
+                      <span>− {formatPrice(order.offer_discount)}</span>
+                    </div>
+                  )}
+                  {parseFloat(order.coupon_discount) > 0 && (
+                    <div className="gv-payment-summary-row is-discount">
+                      <span>Coupon {order.coupon_code ? `(${order.coupon_code})` : "Discount"}</span>
+                      <span>− {formatPrice(order.coupon_discount)}</span>
+                    </div>
+                  )}
+                  {parseFloat(order.discount_amount) > 0 && !(parseFloat(order.offer_discount) > 0) && !(parseFloat(order.coupon_discount) > 0) && (
                     <div className="gv-payment-summary-row is-discount">
                       <span>Discount</span>
                       <span>− {formatPrice(order.discount_amount)}</span>

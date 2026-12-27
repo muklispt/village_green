@@ -22,6 +22,8 @@ import AdminCustomers from "../pages/Admin/AdminCustomers";
 import AdminProducts from "../pages/Admin/AdminProducts";
 import AdminOrders from "../pages/Admin/AdminOrders";
 import AdminCategories from "../pages/Admin/AdminCategories";
+import AdminOffers from "../pages/Admin/AdminOffers";
+import AdminCoupons from "../pages/Admin/AdminCoupons";
 
 /**
  * Main application routes
@@ -56,6 +58,8 @@ export default function AppRoutes() {
       <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
       <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
       <Route path="/admin/categories" element={<AdminRoute><AdminCategories /></AdminRoute>} />
+      <Route path="/admin/offers" element={<AdminRoute><AdminOffers /></AdminRoute>} />
+      <Route path="/admin/coupons" element={<AdminRoute><AdminCoupons /></AdminRoute>} />
       <Route path="/admin/customers" element={<AdminRoute><AdminCustomers /></AdminRoute>} />
       <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
 

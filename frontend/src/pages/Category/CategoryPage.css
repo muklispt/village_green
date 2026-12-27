@@ -1,0 +1,546 @@
+/* ==========================================================================
+   Green Village — Redesigned Categories Page (gvc-*)
+   Maximum horizontal space usage, compact vertical rhythm, fully responsive
+   ========================================================================== */
+
+.gvc-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #f6f9f4;
+  color: #142318;
+  overflow-x: clip;
+}
+
+.gvc-main {
+  flex: 1;
+  width: 100%;
+  padding-block: 16px 36px;
+}
+
+.gvc-container {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: clamp(14px, 3vw, 48px);
+}
+
+/* ── Breadcrumb ─────────────────────────────────────────────────────────── */
+.gvc-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #6b7a6f;
+  margin-bottom: 10px;
+}
+
+.gvc-breadcrumb a {
+  color: #5b6b5f;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.gvc-breadcrumb a:hover {
+  color: #156930;
+}
+
+.gvc-breadcrumb strong {
+  color: #142318;
+  font-weight: 700;
+}
+
+/* ── Compact Page Header ────────────────────────────────────────────────── */
+.gvc-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.gvc-title {
+  margin: 0 0 4px;
+  font-size: clamp(1.65rem, 2.6vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: #111c14;
+}
+
+.gvc-subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: #5b6b5f;
+  line-height: 1.45;
+}
+
+.gvc-trust-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background-color: #e6f4e9;
+  border: 1px solid #cce7d2;
+  color: #156930;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── Seasonal Hero Banner ───────────────────────────────────────────────── */
+.gvc-banner {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(24px, 3.2vw, 38px) clamp(20px, 3.2vw, 40px);
+  margin-bottom: 18px;
+  color: #ffffff;
+  background:
+    linear-gradient(95deg, rgba(16, 98, 41, 0.94) 0%, rgba(22, 114, 49, 0.86) 55%, rgba(16, 86, 36, 0.72) 100%),
+    url("https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1400&q=80")
+      center / cover no-repeat;
+  box-shadow: 0 12px 28px rgba(17, 68, 33, 0.14);
+}
+
+.gvc-banner-content {
+  max-width: 600px;
+  min-width: 0;
+}
+
+.gvc-banner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #f0fdf4;
+  font-size: 11.5px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.gvc-banner-title {
+  margin: 0 0 8px;
+  font-size: clamp(1.35rem, 2.3vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.gvc-banner-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.gvc-banner-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #156930;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.gvc-banner-cta:hover {
+  background-color: #f0fdf4;
+  transform: translateY(-1px);
+}
+
+/* ── Search + Filter Bar ────────────────────────────────────────────────── */
+.gvc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.gvc-search {
+  position: relative;
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+
+.gvc-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #6b7a6f;
+  pointer-events: none;
+}
+
+.gvc-search-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 36px 0 38px;
+  border-radius: 8px;
+  border: 1px solid #d9e3d7;
+  background-color: #ffffff;
+  color: #142318;
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gvc-search-input::placeholder {
+  color: #849388;
+}
+
+.gvc-search-input:focus {
+  border-color: #156930;
+  box-shadow: 0 0 0 3px rgba(21, 105, 48, 0.1);
+}
+
+.gvc-search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #6b7a6f;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.gvc-search-clear:hover {
+  background-color: #eef3ec;
+  color: #142318;
+}
+
+.gvc-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gvc-filter-tab {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #dde5db;
+  background-color: #ffffff;
+  color: #3a4a3e;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.gvc-filter-tab:hover {
+  border-color: #9dcfa8;
+  color: #156930;
+}
+
+.gvc-filter-tab.is-active {
+  background-color: #156930;
+  border-color: #156930;
+  color: #ffffff;
+}
+
+/* ── 4-Column Dense Category Card Grid ──────────────────────────────────── */
+.gvc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(12px, 1.5vw, 20px);
+}
+
+.gvc-card {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border: 1px solid #e4ece2;
+  border-radius: 12px;
+  overflow: hidden;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+  min-width: 0;
+}
+
+.gvc-card:hover {
+  border-color: #9dcfa8;
+  box-shadow: 0 12px 26px rgba(17, 46, 26, 0.08);
+  transform: translateY(-2px);
+}
+
+.gvc-card-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background-color: #edf3eb;
+  overflow: hidden;
+}
+
+.gvc-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.gvc-card:hover .gvc-card-img {
+  transform: scale(1.04);
+}
+
+.gvc-card-count-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(6px);
+  color: #142318;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.gvc-card-body {
+  padding: 14px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.gvc-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.gvc-card-icon {
+  color: #156930;
+  flex-shrink: 0;
+}
+
+.gvc-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #111c14;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gvc-card-desc {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: #5b6b5f;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+
+.gvc-card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background-color: #f3f7f2;
+  border: 1px solid #e1eae0;
+  color: #1b3622;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.gvc-card:hover .gvc-card-btn {
+  background-color: #156930;
+  border-color: #156930;
+  color: #ffffff;
+}
+
+/* ── Bottom Trust Strip ─────────────────────────────────────────────────── */
+.gvc-trust-bar {
+  margin-top: 22px;
+  padding: 18px clamp(16px, 2.5vw, 28px);
+  border-radius: 12px;
+  background-color: #edf3ec;
+  border: 1px solid #dce6da;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.gvc-trust-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.gvc-trust-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background-color: #dff0e2;
+  color: #156930;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.gvc-trust-copy strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  color: #111c14;
+  margin-bottom: 2px;
+}
+
+.gvc-trust-copy p {
+  margin: 0;
+  font-size: 13px;
+  color: #4f5f53;
+  line-height: 1.45;
+}
+
+.gvc-trust-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 11px 20px;
+  border-radius: 8px;
+  background-color: #156930;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.gvc-trust-btn:hover {
+  background-color: #0f5225;
+}
+
+/* ── States & Skeletons ─────────────────────────────────────────────────── */
+.gvc-skeleton {
+  height: 290px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #e7ede5 25%, #f2f6f0 50%, #e7ede5 75%);
+  background-size: 200% 100%;
+  animation: gvc-shimmer 1.4s infinite;
+}
+
+@keyframes gvc-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.gvc-state-box {
+  padding: 36px 20px;
+  border-radius: 12px;
+  background-color: #ffffff;
+  border: 1px dashed #cbd7c9;
+  text-align: center;
+  color: #4f5f53;
+}
+
+.gvc-state-box h3 {
+  margin: 8px 0 6px;
+  font-size: 17px;
+  color: #111c14;
+}
+
+.gvc-state-box p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+}
+
+.gvc-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: none;
+  background-color: #156930;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Responsive Breakpoints ─────────────────────────────────────────────── */
+@media (max-width: 1180px) {
+  .gvc-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .gvc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gvc-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .gvc-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gvc-search {
+    max-width: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .gvc-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gvc-header {
+    align-items: flex-start;
+  }
+
+  .gvc-trust-btn,
+  .gvc-banner-cta {
+    width: 100%;
+    justify-content: center;
+  }
+}
