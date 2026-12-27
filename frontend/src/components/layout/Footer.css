@@ -1,0 +1,192 @@
+/* ==========================================================================
+   Green Village — Global Footer (mockup-aligned & responsive)
+   ========================================================================== */
+
+.gv-footer--mockup {
+  background-color: #f4f7f2;
+  border-top: 1px solid #e2e9e0;
+  color: #273129;
+  padding: 0;
+  margin-top: auto;
+}
+
+.gv-footer--mockup .gv-footer-container {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: clamp(36px, 4vw, 56px) clamp(16px, 3.5vw, 56px) 24px;
+}
+
+.gv-footer--mockup .gv-footer-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+  gap: clamp(24px, 3vw, 48px);
+}
+
+.gv-footer--mockup .gv-footer-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #156930;
+  text-decoration: none;
+  margin-bottom: 12px;
+}
+
+.gv-footer--mockup .gv-footer-leaf {
+  color: #156930;
+}
+
+.gv-footer--mockup .gv-footer-about {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #5b6b5f;
+  max-width: 34ch;
+}
+
+.gv-footer-socials {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gv-footer-social-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1px solid #dde5db;
+  color: #3a4a3e;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.gv-footer-social-btn:hover {
+  border-color: #156930;
+  color: #156930;
+  background-color: #e8f5ea;
+}
+
+.gv-footer--mockup .gv-footer-title {
+  margin: 0 0 14px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #142318;
+}
+
+.gv-footer--mockup .gv-footer-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gv-footer--mockup .gv-footer-links a,
+.gv-footer-contact-item {
+  font-size: 13.5px;
+  color: #5b6b5f;
+  text-decoration: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  line-height: 1.45;
+  transition: color 0.15s ease;
+}
+
+.gv-footer--mockup .gv-footer-links a:hover,
+.gv-footer-contact-item:hover {
+  color: #156930;
+}
+
+.gv-footer-contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gv-footer-contact-item svg {
+  color: #156930;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.gv-footer-mid {
+  margin-top: 32px;
+  padding-top: 18px;
+  border-top: 1px solid #e2e9e0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12.5px;
+  color: #6b7a6f;
+}
+
+.gv-footer-mid-links {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.gv-footer-mid-links a {
+  color: #6b7a6f;
+  text-decoration: none;
+}
+
+.gv-footer-mid-links a:hover {
+  color: #156930;
+}
+
+.gv-footer-bottom-bar {
+  background-color: #eef3ec;
+  border-top: 1px solid #e2e9e0;
+}
+
+.gv-footer-bottom-inner {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding: 12px clamp(16px, 3.5vw, 56px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: #5b6b5f;
+}
+
+.gv-footer-eco-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: #156930;
+}
+
+@media (max-width: 1024px) {
+  .gv-footer--mockup .gv-footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .gv-footer--mockup .gv-footer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gv-footer-mid,
+  .gv-footer-bottom-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

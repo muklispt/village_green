@@ -29,6 +29,7 @@ import useCart from "../../context/CartContext";
 import useAuth from "../../hooks/useAuth";
 import { getProfile, updateProfile } from "../../services/profileService";
 import { checkout, initiatePayment, verifyPayment } from "../../services/orderService";
+import { previewDiscounts } from "../../services/marketingService";
 import { loadRazorpayScript, openRazorpayCheckout } from "../../services/razorpayService";
 import { resolveImageUrl, formatPrice } from "../../services/productService";
 
@@ -67,6 +68,13 @@ export default function CheckoutPage() {
   const [processingStep, setProcessingStep] = useState("");
   const [showAuthModal, setShowAuthModal] = useState(false);
 
+  // Marketing: Automatic Offers & Coupon Preview state
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  const [discountPreview, setDiscountPreview] = useState(null);
+
   // Synchronous ref to prevent double submission during React state batching
   const isSubmittingRef = useRef(false);
 
@@ -90,8 +98,45 @@ export default function CheckoutPage() {
   }, [subtotal]);
 
   const estimatedTotal = useMemo(() => {
+    if (discountPreview && discountPreview.total_amount !== undefined) return parseFloat(discountPreview.total_amount) || 0;
     return subtotal + deliveryFee;
-  }, [subtotal, deliveryFee]);
+  }, [subtotal, deliveryFee, discountPreview]);
+
+  useEffect(() => {
+    let active = true;
+    if (!isAuthenticated || cartItems.length === 0) {
+      setDiscountPreview(null);
+      return;
+    }
+    previewDiscounts({ coupon_code: appliedCoupon })
+      .then((data) => { if (active) setDiscountPreview(data); })
+      .catch(() => { if (active && !appliedCoupon) setDiscountPreview(null); });
+    return () => { active = false; };
+  }, [isAuthenticated, cartItems.length, subtotal, appliedCoupon]);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    if (!isAuthenticated) { setShowAuthModal(true); return; }
+    setCouponLoading(true);
+    setCouponError("");
+    try {
+      const data = await previewDiscounts({ coupon_code: code });
+      setDiscountPreview(data);
+      setAppliedCoupon(data.coupon_code || code);
+    } catch (err) {
+      setCouponError(err?.response?.data?.coupon_code?.[0] || err?.response?.data?.detail || "This coupon could not be applied.");
+      setAppliedCoupon("");
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon("");
+    setCouponInput("");
+    setCouponError("");
+  };
 
   // Load customer profile on mount
   useEffect(() => {
@@ -244,6 +289,7 @@ export default function CheckoutPage() {
         shipping_address: formData.shipping_address.trim(),
         shipping_city: formData.shipping_city.trim(),
         shipping_pincode: formData.shipping_pincode.trim(),
+        coupon_code: appliedCoupon || "",
       };
 
       const res = await checkout(orderPayload, getIdempotencyKey());
@@ -871,7 +917,60 @@ export default function CheckoutPage() {
                     </div>
                   )}
 
+                  {/* Coupon Code Input */}
+                  <div style={{ margin: "12px 0", padding: "12px", borderRadius: "10px", background: "#f5f9f3", border: "1px solid #dce8d9" }}>
+                    <label htmlFor="gv-coupon-input" style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#142318", marginBottom: "6px" }}>
+                      Have a promo code?
+                    </label>
+                    {appliedCoupon ? (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", padding: "7px 10px", borderRadius: "8px", background: "#e6f4e9", border: "1px solid #b7dec0", fontSize: "13px" }}>
+                        <span style={{ fontWeight: 700, color: "#156930", fontFamily: "monospace" }}>
+                          {appliedCoupon} applied
+                        </span>
+                        <button type="button" onClick={handleRemoveCoupon} style={{ background: "none", border: "none", color: "#b91c1c", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}>
+                          Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <input
+                          id="gv-coupon-input"
+                          type="text"
+                          placeholder="e.g. HARVEST20"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                          style={{ flex: 1, height: "36px", padding: "0 10px", borderRadius: "8px", border: "1px solid #cdd9cb", fontSize: "13px", fontFamily: "monospace", background: "#fff" }}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleApplyCoupon}
+                          disabled={couponLoading || !couponInput.trim()}
+                          style={{ height: "36px", padding: "0 14px", borderRadius: "8px", border: "none", background: "#156930", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+                        >
+                          {couponLoading ? "Checking…" : "Apply"}
+                        </button>
+                      </div>
+                    )}
+                    {couponError && (
+                      <div style={{ marginTop: "6px", fontSize: "12px", color: "#b91c1c", fontWeight: 500 }}>
+                        {couponError}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="gv-summary-line-rows">
+                    {discountPreview && parseFloat(discountPreview.offer_discount) > 0 && (
+                      <div className="gv-summary-line" style={{ color: "#156930" }}>
+                        <span>Automatic Offer Discount</span>
+                        <strong>− {formatPrice(discountPreview.offer_discount)}</strong>
+                      </div>
+                    )}
+                    {discountPreview && parseFloat(discountPreview.coupon_discount) > 0 && (
+                      <div className="gv-summary-line" style={{ color: "#156930" }}>
+                        <span>Coupon ({discountPreview.coupon_code})</span>
+                        <strong>− {formatPrice(discountPreview.coupon_discount)}</strong>
+                      </div>
+                    )}
                     <div className="gv-summary-line">
                       <span>Produce Subtotal</span>
                       <strong>{formatPrice(subtotal)}</strong>

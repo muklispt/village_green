@@ -1,128 +1,127 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Leaf, Mail, ShieldCheck, Heart, Sparkles } from "lucide-react";
+import { Leaf, MapPin, Phone, Mail, Globe, Share2, MessageSquare } from "lucide-react";
+import "./Footer.css";
 
 /**
  * Green Village Global Footer component
  */
 export default function Footer() {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
-
-  const handleSubscribe = (e) => {
-    e.preventDefault();
-    if (email.trim()) {
-      setSubscribed(true);
-      setEmail("");
-    }
-  };
+  const year = new Date().getFullYear();
 
   return (
-    <footer className="gv-footer">
+    <footer className="gv-footer gv-footer--mockup">
       <div className="gv-footer-container">
         <div className="gv-footer-grid">
           {/* Brand & Mission */}
-          <div className="gv-footer-col gv-footer-col--brand">
+          <div className="gv-footer-col">
             <Link to="/" className="gv-footer-brand-logo" aria-label="Green Village Home">
-              <Leaf size={22} className="gv-footer-leaf" />
+              <Leaf size={20} className="gv-footer-leaf" />
               <span>Green Village</span>
             </Link>
             <p className="gv-footer-about">
-              Direct-from-farm transparency, certified organic produce, and regenerative soil practices.
-              Connecting conscientious patrons directly with family growers across India.
+              Direct-from-farm transparency, empowering sustainable agriculture and
+              bringing pure nutrition to every household.
             </p>
-            <div className="gv-footer-badges">
-              <span className="gv-footer-badge">
-                <ShieldCheck size={14} /> 100% Organic
-              </span>
-              <span className="gv-footer-badge">
-                <Heart size={14} /> Fair Farm Revenue
-              </span>
+            <div className="gv-footer-socials">
+              <a href="/" className="gv-footer-social-btn" aria-label="Website">
+                <Globe size={15} />
+              </a>
+              <a href="/#about" className="gv-footer-social-btn" aria-label="Share">
+                <Share2 size={15} />
+              </a>
+              <a href="mailto:support@greenvillage.org" className="gv-footer-social-btn" aria-label="Contact support">
+                <MessageSquare size={15} />
+              </a>
             </div>
           </div>
 
-          {/* Marketplace Navigation */}
+          {/* Quick Navigation */}
           <div className="gv-footer-col">
-            <h4 className="gv-footer-title">Marketplace</h4>
+            <h4 className="gv-footer-title">Quick Navigation</h4>
             <ul className="gv-footer-links">
               <li>
-                <Link to="/products">All Products</Link>
+                <Link to="/products">Marketplace</Link>
               </li>
               <li>
-                <Link to="/categories">Produce Categories</Link>
+                <a href="/#farms">Our Partner Farms</a>
               </li>
               <li>
-                <Link to="/products?category=organic-fruits">Fresh Organic Fruits</Link>
+                <a href="/#traceability">Supply Chain Traceability</a>
               </li>
               <li>
-                <Link to="/products">Seasonal Harvests</Link>
+                <Link to="/categories">Seasonal Offers</Link>
+              </li>
+              <li>
+                <a href="/#about">About Our Mission</a>
               </li>
             </ul>
           </div>
 
-          {/* Trust & Farming */}
+          {/* Policies & Trust */}
           <div className="gv-footer-col">
-            <h4 className="gv-footer-title">Our Ecosystem</h4>
+            <h4 className="gv-footer-title">Policies &amp; Trust</h4>
             <ul className="gv-footer-links">
               <li>
-                <a href="/#farms">Partner Family Farms</a>
+                <a href="/#traceability">Organic Certification</a>
               </li>
               <li>
-                <a href="/#traceability">Soil &amp; Traceability</a>
+                <a href="/#about">Privacy Policy</a>
               </li>
               <li>
-                <a href="/#about">Regenerative Pledge</a>
+                <a href="/#about">Terms of Service</a>
               </li>
               <li>
-                <Link to="/profile">Patron Account</Link>
+                <Link to="/profile?tab=orders">Refund &amp; Return Policy</Link>
+              </li>
+              <li>
+                <a href="/#about">Sustainability Report</a>
               </li>
             </ul>
           </div>
 
-          {/* Newsletter */}
-          <div className="gv-footer-col gv-footer-col--newsletter">
-            <h4 className="gv-footer-title">Seasonal Harvest Dispatch</h4>
-            <p className="gv-footer-text">
-              Receive notifications when seasonal fruits and limited heirloom harvests land from the orchard.
-            </p>
-            {subscribed ? (
-              <div className="gv-newsletter-success">
-                <Sparkles size={16} />
-                <span>Thank you! You are subscribed to harvest dispatches.</span>
+          {/* Contact Info */}
+          <div className="gv-footer-col">
+            <h4 className="gv-footer-title">Contact Info</h4>
+            <div className="gv-footer-contact-list">
+              <div className="gv-footer-contact-item">
+                <MapPin size={15} />
+                <span>742 Evergreen Terrace, Agricultural District, Kochi 682001</span>
               </div>
-            ) : (
-              <form onSubmit={handleSubscribe} className="gv-newsletter-form">
-                <div className="gv-newsletter-input-wrap">
-                  <Mail size={16} className="gv-newsletter-icon" />
-                  <input
-                    type="email"
-                    placeholder="Enter your email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    aria-label="Email for harvest newsletter"
-                  />
-                </div>
-                <button type="submit" className="gv-newsletter-btn">
-                  Subscribe
-                </button>
-              </form>
-            )}
+              <a href="tel:+919876543210" className="gv-footer-contact-item">
+                <Phone size={15} />
+                <span>+91 (987) 654-3210</span>
+              </a>
+              <a href="mailto:support@greenvillage.org" className="gv-footer-contact-item">
+                <Mail size={15} />
+                <span>support@greenvillage.org</span>
+              </a>
+            </div>
           </div>
         </div>
 
-        {/* Footer bottom */}
-        <div className="gv-footer-bottom">
-          <p className="gv-footer-copyright">
-            © {new Date().getFullYear()} Green Village Inc. Direct-from-farm agricultural e-commerce. All rights reserved.
+        {/* Middle copyright row */}
+        <div className="gv-footer-mid">
+          <p style={{ margin: 0 }}>
+            © {year} Green Village Inc. All rights reserved.
           </p>
-          <div className="gv-footer-legal">
-            <span>Clean Agriculture</span>
-            <span className="gv-footer-dot">•</span>
-            <span>Zero Synthetic Pesticides</span>
-            <span className="gv-footer-dot">•</span>
-            <span>Cold-Chain Delivery</span>
+          <div className="gv-footer-mid-links">
+            <a href="/#about">Privacy</a>
+            <a href="/#about">Terms</a>
+            <a href="/#traceability">Security</a>
           </div>
+        </div>
+      </div>
+
+      {/* Bottom slim ecosystem bar */}
+      <div className="gv-footer-bottom-bar">
+        <div className="gv-footer-bottom-inner">
+          <span className="gv-footer-eco-brand">
+            <Leaf size={14} />
+            Green Village Ecosystem
+          </span>
+          <span>
+            © {year} Green Village Inc. Direct-from-farm transparency and sustainable agriculture.
+          </span>
         </div>
       </div>
     </footer>
