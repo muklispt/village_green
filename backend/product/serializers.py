@@ -6,6 +6,7 @@ from django.utils.text import slugify
 from rest_framework.validators import UniqueTogetherValidator
 from django.core.exceptions import ValidationError as DjangoValidationError,ObjectDoesNotExist
 from django.db import transaction,IntegrityError
+from django.db.models import Q
 from .validators import validate_product_image_file, validate_product_video_file,MAX_IMAGES_PER_PRODUCT
 
 
@@ -576,7 +577,27 @@ class ProductDetailSerializer(ProductReviewStatsMixin, serializers.ModelSerializ
         return ProductVideoSerializer(video,context=self.context).data
 
 
+from rest_framework.exceptions import PermissionDenied
+from orders.models import OrderItem, OrderStatus, PaymentStatus
+
 REVIEW_DUPLICATE_MESSAGE = 'You have already reviewed this product.'
+REVIEW_PURCHASE_REQUIRED_MESSAGE = 'Only customers who have purchased this product can submit a review.'
+
+
+def user_has_purchased_product(user, product):
+    """True when the user has a non-cancelled paid or delivered order containing this product."""
+    if not user or not user.is_authenticated or product is None:
+        return False
+    return (
+        OrderItem.objects
+        .filter(order__customer=user, product=product)
+        .exclude(order__status=OrderStatus.CANCELLED)
+        .filter(
+            Q(order__status=OrderStatus.DELIVERED)
+            | Q(order__payment__status=PaymentStatus.PAID)
+        )
+        .exists()
+    )
 
 class ProductReviewSerializer(serializers.ModelSerializer):
     """
@@ -699,6 +720,9 @@ class ProductReviewCreateSerializer(ProductReviewSerializer):
 
         if self._already_reviewed(user, product):
             raise serializers.ValidationError({'detail': REVIEW_DUPLICATE_MESSAGE})
+
+        if not user_has_purchased_product(user, product):
+            raise PermissionDenied(REVIEW_PURCHASE_REQUIRED_MESSAGE)
 
         attrs['user'] = user
         attrs['product'] = product

@@ -363,6 +363,14 @@ export async function getProductReviews(productId, page = 1) {
   return response.data;
 }
 
+export async function getProductReviewEligibility(productId) {
+  const response = await api.get(
+    `/product/products/${productId}/reviews/eligibility/`,
+    { _skipAuthRedirect: true }
+  );
+  return response.data;
+}
+
 export async function createProductReview(productId, { rating, review_text }) {
   const response = await api.post(`/product/products/${productId}/reviews/`, {
     rating: Number(rating),

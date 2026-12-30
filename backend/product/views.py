@@ -21,7 +21,8 @@ from .serializers import (ProductCategorySerializer, ProductSerializer,
                            ProductVideoSerializer, ProductListSerializer,
                            ProductDetailSerializer,ProductReviewSerializer,
                            ProductReviewCreateSerializer,
-                           AdminProductReviewSerializer)
+                           AdminProductReviewSerializer,
+                           user_has_purchased_product)
 from .validators import validate_product_image_file,MAX_IMAGE_PER_PRODUCT
 
 
@@ -468,6 +469,46 @@ class ProductReviewListCreateView(generics.ListCreateAPIView):
             .filter(product=self.get_product(), is_approved=True)
             .select_related('user', 'product')
         )
+
+
+class ProductReviewEligibilityView(generics.GenericAPIView):
+    """
+    GET /api/v1/product/products/<product_id>/reviews/eligibility/
+    Returns whether the current user can submit a review for this product.
+    """
+    authentication_classes = [SafeStorefrontJWTAuthentication]
+    permission_classes = [AllowAny]
+
+    def get(self, request, product_id):
+        product = get_object_or_404(Product.objects.filter(is_active=True), pk=product_id)
+        user = getattr(request, 'user', None)
+        if not user or not user.is_authenticated:
+            return Response({
+                'can_review': False,
+                'has_purchased': False,
+                'has_reviewed': False,
+                'reason': 'login_required',
+            })
+
+        has_reviewed = ProductReview.objects.filter(user=user, product=product).exists()
+        has_purchased = user_has_purchased_product(user, product)
+
+        if has_reviewed:
+            reason = 'already_reviewed'
+            can_review = False
+        elif not has_purchased:
+            reason = 'purchase_required'
+            can_review = False
+        else:
+            reason = None
+            can_review = True
+
+        return Response({
+            'can_review': can_review,
+            'has_purchased': has_purchased,
+            'has_reviewed': has_reviewed,
+            'reason': reason,
+        })
 
 
 class MyReviewQuerysetMixin:

@@ -29,6 +29,7 @@ import {
   getProductDetailsComplete,
   getProducts,
   getProductReviews,
+  getProductReviewEligibility,
   createProductReview,
   resolveImageUrl,
   formatPrice,
@@ -139,6 +140,7 @@ export default function ProductDetailsPage() {
   const [reviewText, setReviewText] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewFeedback, setReviewFeedback] = useState({ type: "", message: "" });
+  const [reviewEligibility, setReviewEligibility] = useState(null);
 
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -233,6 +235,13 @@ export default function ProductDetailsPage() {
           if (isMounted && Array.isArray(list)) setActiveOffers(list);
         })
         .catch(() => {});
+      getProductReviewEligibility(id)
+        .then((data) => {
+          if (isMounted) setReviewEligibility(data);
+        })
+        .catch(() => {
+          if (isMounted) setReviewEligibility(null);
+        });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -867,7 +876,41 @@ export default function ProductDetailsPage() {
                       </div>
                     )}
                   </div>
-                  {isAuthenticated ? (
+                  {!isAuthenticated ? (
+                    <p className="gvd-panel-desc" style={{ marginBottom: "18px" }}>
+                      <Link to="/login" style={{ color: "#156930", fontWeight: 700 }}>Sign in</Link>{" "}
+                      with an account that has purchased this product to leave a rating.
+                    </p>
+                  ) : reviewEligibility && !reviewEligibility.can_review ? (
+                    <div
+                      style={{
+                        marginBottom: "20px",
+                        padding: "13px 16px",
+                        borderRadius: "10px",
+                        background: "#f4f8f3",
+                        border: "1px solid #dbe6da",
+                        fontSize: "13.5px",
+                        color: "#3a4a3e",
+                      }}
+                    >
+                      {reviewEligibility.reason === "already_reviewed" ? (
+                        <>
+                          You have already rated this product.{" "}
+                          <Link
+                            to="/profile?tab=reviews"
+                            style={{ color: "#156930", fontWeight: 700 }}
+                          >
+                            Manage your review in My Reviews
+                          </Link>
+                          .
+                        </>
+                      ) : (
+                        <>
+                          Only verified buyers who have purchased and paid for (or received) this product can submit a rating.
+                        </>
+                      )}
+                    </div>
+                  ) : (
                     <form
                       onSubmit={async (e) => {
                         e.preventDefault();
@@ -880,6 +923,12 @@ export default function ProductDetailsPage() {
                           });
                           setReviewText("");
                           setReviewRating(5);
+                          setReviewEligibility({
+                            can_review: false,
+                            has_purchased: true,
+                            has_reviewed: true,
+                            reason: "already_reviewed",
+                          });
                           setReviewFeedback({
                             type: "success",
                             message: "Thank you! Your rating has been submitted and is pending admin approval.",
@@ -888,7 +937,7 @@ export default function ProductDetailsPage() {
                           const msg =
                             err?.response?.data?.detail ||
                             err?.response?.data?.non_field_errors?.[0] ||
-                            "Could not submit your review. You may have already reviewed this product.";
+                            "Could not submit your review. Only verified buyers can rate this product.";
                           setReviewFeedback({ type: "error", message: msg });
                         } finally {
                           setReviewSubmitting(false);
@@ -939,10 +988,6 @@ export default function ProductDetailsPage() {
                         </button>
                       </div>
                     </form>
-                  ) : (
-                    <p className="gvd-panel-desc" style={{ marginBottom: "18px" }}>
-                      <Link to="/login" style={{ color: "#156930", fontWeight: 700 }}>Sign in</Link> to leave a rating or review for this harvest.
-                    </p>
                   )}
 
                   {reviewsLoading ? (

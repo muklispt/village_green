@@ -9,6 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
 
+from orders.models import Order, OrderItem, OrderStatus, Payment, PaymentMethod, PaymentStatus
 from .media_helpers import ProductAPIBase
 from .models import ProductReview, ProductVariant
 
@@ -27,7 +28,44 @@ class ReviewTestBase(ProductAPIBase):
             password='StrongPass@123',
         )
         self.reviews_url = f'/api/v1/product/products/{self.product.id}/reviews/'
+        self.eligibility_url = f'/api/v1/product/products/{self.product.id}/reviews/eligibility/'
         self.my_reviews_url = '/api/v1/product/my-reviews/'
+        self._order_seq = 0
+
+    def make_purchase(self, user=None, product=None,
+                      order_status=OrderStatus.CONFIRMED,
+                      payment_status=PaymentStatus.PAID):
+        self._order_seq += 1
+        buyer = user or self.customer
+        prod = product or self.product
+        order = Order.objects.create(
+            order_number=f'GV-REV-{self._order_seq:05d}',
+            customer=buyer,
+            status=order_status,
+            payment_method=PaymentMethod.ONLINE,
+            subtotal=prod.price,
+            total_amount=prod.price,
+            recipient_name=buyer.full_name or 'Test Buyer',
+            recipient_phone='9876543210',
+            shipping_address='123 Farm Road',
+            shipping_city='Kochi',
+            shipping_pincode='682001',
+        )
+        Payment.objects.create(
+            order=order,
+            method=PaymentMethod.ONLINE,
+            amount=prod.price,
+            status=payment_status,
+        )
+        OrderItem.objects.create(
+            order=order,
+            product=prod,
+            product_name=prod.name,
+            unit_price=prod.price,
+            quantity=1,
+            line_total=prod.price,
+        )
+        return order
 
     def make_review(self, user=None, product=None, rating=5,
                     text='Very good product', approved=False):
@@ -41,6 +79,10 @@ class ReviewTestBase(ProductAPIBase):
 
 
 class ReviewCreationTests(ReviewTestBase):
+
+    def setUp(self):
+        super().setUp()
+        self.make_purchase(user=self.customer, product=self.product)
 
     def test_authenticated_user_can_submit_review(self):
         self.client.force_authenticate(user=self.customer)
@@ -672,3 +714,70 @@ class AdminPanelReviewAPITests(ReviewTestBase):
         res = self.client.delete(detail_url)
         self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(ProductReview.objects.filter(id=self.pending.id).exists())
+
+
+class VerifiedPurchaseReviewTests(ReviewTestBase):
+    """Only verified buyers (paid or delivered, non-cancelled order) may rate."""
+
+    def test_non_buyer_cannot_submit_review(self):
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(self.reviews_url, {'rating': 5, 'review_text': 'never bought'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(ProductReview.objects.count(), 0)
+
+    def test_unpaid_pending_order_cannot_review(self):
+        self.make_purchase(
+            user=self.customer,
+            order_status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+        )
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(self.reviews_url, {'rating': 4}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_cancelled_paid_order_cannot_review(self):
+        self.make_purchase(
+            user=self.customer,
+            order_status=OrderStatus.CANCELLED,
+            payment_status=PaymentStatus.PAID,
+        )
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(self.reviews_url, {'rating': 4}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_delivered_order_can_review_even_without_paid_flag(self):
+        self.make_purchase(
+            user=self.customer,
+            order_status=OrderStatus.DELIVERED,
+            payment_status=PaymentStatus.PENDING,
+        )
+        self.client.force_authenticate(user=self.customer)
+        res = self.client.post(self.reviews_url, {'rating': 5}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED, res.data)
+
+    def test_eligibility_endpoint_states(self):
+        # Guest
+        guest = self.client.get(self.eligibility_url)
+        self.assertEqual(guest.status_code, status.HTTP_200_OK)
+        self.assertFalse(guest.data['can_review'])
+        self.assertEqual(guest.data['reason'], 'login_required')
+
+        # Logged-in non-buyer
+        self.client.force_authenticate(user=self.customer)
+        non_buyer = self.client.get(self.eligibility_url)
+        self.assertFalse(non_buyer.data['can_review'])
+        self.assertEqual(non_buyer.data['reason'], 'purchase_required')
+
+        # Paid buyer
+        self.make_purchase(user=self.customer, order_status=OrderStatus.CONFIRMED, payment_status=PaymentStatus.PAID)
+        buyer = self.client.get(self.eligibility_url)
+        self.assertTrue(buyer.data['can_review'])
+        self.assertTrue(buyer.data['has_purchased'])
+        self.assertIsNone(buyer.data['reason'])
+
+        # Already reviewed
+        self.make_review(user=self.customer, rating=5)
+        reviewed = self.client.get(self.eligibility_url)
+        self.assertFalse(reviewed.data['can_review'])
+        self.assertTrue(reviewed.data['has_reviewed'])
+        self.assertEqual(reviewed.data['reason'], 'already_reviewed')
