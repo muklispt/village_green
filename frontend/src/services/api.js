@@ -36,7 +36,8 @@ export const isStorefrontEndpoint = (url) => {
     cleanUrl.startsWith("/product/") ||
     cleanUrl.includes("/product/") ||
     cleanUrl.startsWith("/categories/") ||
-    cleanUrl.includes("/categories/")
+    cleanUrl.includes("/categories/") ||
+    cleanUrl.includes("/marketing/offers/active/")
   );
 };
 

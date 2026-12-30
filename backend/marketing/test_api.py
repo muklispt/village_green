@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -173,8 +174,8 @@ class MarketingAPITests(APITestCase):
         coupon.refresh_from_db()
         self.assertEqual(coupon.used_count, 0)
 
-        # Checkout with coupon reserves usage and saves snapshots
-        checkout_resp = self.client.post(
+        # COD checkout is rejected now that online payment is mandatory
+        cod_resp = self.client.post(
             '/api/v1/orders/checkout/',
             {
                 'payment_method': 'cod',
@@ -183,10 +184,26 @@ class MarketingAPITests(APITestCase):
                 'shipping_address': '12 Farm Lane, Kochi',
                 'shipping_city': 'Kochi',
                 'shipping_pincode': '682001',
-                'coupon_code': 'save50',
             },
             format='json',
         )
+        self.assertEqual(cod_resp.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # Online checkout with coupon reserves usage and saves snapshots
+        with patch('orders.razorpay_client.is_configured', return_value=True):
+            checkout_resp = self.client.post(
+                '/api/v1/orders/checkout/',
+                {
+                    'payment_method': 'online',
+                    'recipient_name': 'Ravi Kumar',
+                    'recipient_phone': '+919876543210',
+                    'shipping_address': '12 Farm Lane, Kochi',
+                    'shipping_city': 'Kochi',
+                    'shipping_pincode': '682001',
+                    'coupon_code': 'save50',
+                },
+                format='json',
+            )
         self.assertEqual(checkout_resp.status_code, status.HTTP_201_CREATED, checkout_resp.data)
         order_data = checkout_resp.data['order']
         self.assertEqual(order_data['subtotal'], '300.00')

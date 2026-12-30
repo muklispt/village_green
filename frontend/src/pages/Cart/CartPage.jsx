@@ -16,12 +16,11 @@ import {
   Minus,
   Loader2,
   Clock,
-  Heart,
-  Tag,
 } from "lucide-react";
 
 import Navbar from "../../components/layout/Navbar";
 import Footer from "../../components/layout/Footer";
+import VariantPickerModal from "../../components/product/VariantPickerModal";
 import Breadcrumb from "../../components/common/Breadcrumb";
 import useCart from "../../context/CartContext";
 import useAuth from "../../hooks/useAuth";
@@ -31,13 +30,14 @@ import {
   formatPrice,
 } from "../../services/productService";
 
-const FREE_DELIVERY_THRESHOLD = 500; // in INR (₹)
-const STANDARD_DELIVERY_FEE = 40;
+const FREE_DELIVERY_THRESHOLD = 0; // Mirrors backend ORDER_FREE_SHIPPING_THRESHOLD default
+const STANDARD_DELIVERY_FEE = 0; // Mirrors backend ORDER_SHIPPING_FEE default
 
 export default function CartPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [variantProduct, setVariantProduct] = useState(null);
   const {
     cartItems,
     subtotal,
@@ -57,10 +57,6 @@ export default function CartPage() {
   const [recommendations, setRecommendations] = useState([]);
   const [loadingRecs, setLoadingRecs] = useState(false);
   const [addingRecId, setAddingRecId] = useState(null);
-
-  // Promo code state (prompts user that coupons are not yet supported on backend)
-  const [promoCode, setPromoCode] = useState("");
-  const [promoStatus, setPromoStatus] = useState(null);
 
   // Fetch recommendations from real product API
   useEffect(() => {
@@ -109,37 +105,21 @@ export default function CartPage() {
     return subtotal + deliveryFee;
   }, [subtotal, deliveryFee, cartItems.length]);
 
-  // Promo code handler
-  const handleApplyPromo = (e) => {
-    e.preventDefault();
-    if (!promoCode.trim()) return;
-
-    setPromoStatus({
-      type: "info",
-      message:
-        "Promotional coupon service is currently being prepared for our upcoming seasonal harvest release.",
-    });
-  };
-
   // Add recommendation to cart
   const handleAddRecommendation = async (product) => {
     if (!product || !product.id) return;
 
-    let targetVariant = null;
     if (
-      product.has_variants &&
-      Array.isArray(product.variants) &&
-      product.variants.length > 0
+      product.has_variants ||
+      (Array.isArray(product.variants) && product.variants.length > 0)
     ) {
-      targetVariant =
-        product.variants.find(
-          (v) => (v.stock_quantity || 0) > 0 && v.is_active !== false
-        ) || product.variants[0];
+      setVariantProduct(product);
+      return;
     }
 
     setAddingRecId(product.id);
     try {
-      await addToCart(product, 1, targetVariant);
+      await addToCart(product, 1, null);
     } finally {
       setAddingRecId(null);
     }
@@ -174,7 +154,6 @@ export default function CartPage() {
       <main className="gv-main-content gv-cart-page-content">
         <Breadcrumb
           items={[
-            { label: "Home", to: "/" },
             { label: "Marketplace", to: "/products" },
             { label: "Your Fresh Harvest Cart" },
           ]}
@@ -304,7 +283,7 @@ export default function CartPage() {
                     const variant = item.variant;
                     const isMutating = mutatingItemId === item.id;
                     const itemImg = resolveImageUrl(
-                      prod.image || prod.product_img
+                      prod.primary_image || prod.image || prod.product_img
                     );
                     const unitPriceNum = parseFloat(item.unit_price) || 0;
                     const lineTotalNum = parseFloat(item.line_total) || 0;
@@ -502,22 +481,6 @@ export default function CartPage() {
               </div>
             </section>
 
-            {/* Saved for Next Harvest (Wishlist / Seasonal Reservation Notice) */}
-            <section className="gv-saved-harvest-card">
-              <div className="gv-saved-harvest-header">
-                <div className="gv-saved-harvest-title-wrap">
-                  <Heart size={18} className="gv-saved-icon" />
-                  <h3>Saved for Next Harvest</h3>
-                </div>
-                <span className="gv-badge-upcoming">Seasonal Feature</span>
-              </div>
-              <p className="gv-saved-harvest-desc">
-                Plan your organic kitchen ahead. Upcoming seasonal crops and weekly
-                farm basket subscriptions will be available for advance reservation in
-                our seasonal harvest calendar.
-              </p>
-            </section>
-
             {/* Fresh Farm Recommendations */}
             {recommendations.length > 0 && (
               <section className="gv-cart-recommendations">
@@ -641,36 +604,16 @@ export default function CartPage() {
                 </div>
               </div>
 
-              {/* Promotional code input */}
-              <form onSubmit={handleApplyPromo} className="gv-promo-box">
-                <label htmlFor="promoCodeInput" className="gv-promo-label">
-                  <Tag size={14} />
-                  <span>Promotional Voucher</span>
-                </label>
-                <div className="gv-promo-input-wrap">
-                  <input
-                    id="promoCodeInput"
-                    type="text"
-                    placeholder="Enter harvest voucher code"
-                    value={promoCode}
-                    onChange={(e) => {
-                      setPromoCode(e.target.value);
-                      setPromoStatus(null);
-                    }}
-                    className="gv-promo-input"
-                  />
-                  <button
-                    type="submit"
-                    className="gv-promo-apply-btn"
-                    disabled={!promoCode.trim()}
-                  >
-                    Apply
-                  </button>
-                </div>
-                {promoStatus && (
-                  <p className="gv-promo-status-msg">{promoStatus.message}</p>
-                )}
-              </form>
+              <p
+                style={{
+                  margin: "12px 0 0",
+                  fontSize: "12.5px",
+                  color: "#5b6b5f",
+                  lineHeight: 1.4,
+                }}
+              >
+                Have a coupon code? You can apply it on the next step at checkout.
+              </p>
 
               <div className="gv-summary-divider" />
 
@@ -728,6 +671,13 @@ export default function CartPage() {
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
       />
+
+      {variantProduct && (
+        <VariantPickerModal
+          product={variantProduct}
+          onClose={() => setVariantProduct(null)}
+        />
+      )}
     </div>
   );
 }

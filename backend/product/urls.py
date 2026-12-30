@@ -3,8 +3,8 @@ from rest_framework.routers import DefaultRouter
 
 from .views import (ProductCategoryViewSet, ProductViewSet, ProductVariantViewSet,
                     ProductImageViewSet, ProductImagViewSet, ProductVideoViewSet,
-                    ProductReviewListCreateView,MyReviewListView,
-                    MyReviewDetailView)
+                    ProductReviewListCreateView, ProductReviewEligibilityView,
+                    MyReviewListView, MyReviewDetailView)
 
 router = DefaultRouter()
 router.register('categories', ProductCategoryViewSet, basename='product-category')
@@ -20,6 +20,9 @@ urlpatterns = [
     path('products/<uuid:product_id>/reviews/',
          ProductReviewListCreateView.as_view(),
          name='product-reviews',),
+    path('products/<uuid:product_id>/reviews/eligibility/',
+         ProductReviewEligibilityView.as_view(),
+         name='product-review-eligibility',),
     path('my-reviews/',MyReviewListView.as_view(),name='my-reviews'),
     path('my-reviews/<uuid:pk>/',MyReviewDetailView.as_view(),name='my-review-detail')
 

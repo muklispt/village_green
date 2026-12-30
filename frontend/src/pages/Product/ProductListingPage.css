@@ -204,9 +204,6 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 220px;
-  overflow-y: auto;
-  padding-right: 4px;
 }
 
 .gvm-check-row {
@@ -273,6 +270,7 @@
 }
 
 .gvm-apply-btn {
+  display: none;
   width: 100%;
   height: 40px;
   border-radius: 8px;
@@ -561,7 +559,7 @@
 
 .gvm-card-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 8px;
 }
 
@@ -759,6 +757,10 @@
 
   .gvm-sidebar-close {
     display: grid;
+  }
+
+  .gvm-apply-btn {
+    display: block;
   }
 
   .gvm-backdrop {

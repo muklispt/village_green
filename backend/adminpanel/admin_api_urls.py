@@ -2,7 +2,7 @@ from django.urls import path
 from marketing.views import AdminCouponViewSet, AdminOfferViewSet
 from orders.views import (AdminOrderCancelView, AdminOrderDetailView,
                           AdminOrderListView, AdminOrderStatusView)
-from product.views import ProductCategoryViewSet
+from product.views import ProductCategoryViewSet, AdminProductReviewViewSet
 
 urlpatterns = [
     # Admin Orders API endpoints
@@ -47,4 +47,17 @@ urlpatterns = [
     path('coupons/<uuid:pk>/usages/', AdminCouponViewSet.as_view({
         'get': 'usages',
     }), name='admin-coupons-usages'),
+
+    # Admin Product Reviews & Ratings Moderation API endpoints
+    path('reviews/', AdminProductReviewViewSet.as_view({
+        'get': 'list',
+    }), name='admin-reviews-list'),
+    path('reviews/stats/', AdminProductReviewViewSet.as_view({
+        'get': 'stats',
+    }), name='admin-reviews-stats'),
+    path('reviews/<uuid:pk>/', AdminProductReviewViewSet.as_view({
+        'get': 'retrieve',
+        'patch': 'partial_update',
+        'delete': 'destroy',
+    }), name='admin-reviews-detail'),
 ]

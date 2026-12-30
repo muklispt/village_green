@@ -1,7 +1,7 @@
 import uuid
 from django.db import transaction
 from rest_framework import serializers
-from django.db.models import Prefetch, Exists, OuterRef,Avg,Count,Q
+from django.db.models import Prefetch, Exists, OuterRef, Avg, Count, Q, ProtectedError
 from django.shortcuts import get_object_or_404
 from rest_framework import status,generics
 from rest_framework.decorators import action
@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
-from adminpanel.permissions import has_admin_scope
+from adminpanel.permissions import has_admin_scope, IsAdminPanelUser
 from rest_framework.permissions import AllowAny,IsAuthenticated,SAFE_METHODS
 from .models import (ProductCategory, Product, ProductVariant,
                      ProductImage, ProductVideo,ProductReview)
@@ -19,7 +19,10 @@ from .permissions import IsAdminOrReadOnly
 from .serializers import (ProductCategorySerializer, ProductSerializer,
                            ProductVariantSerializer, ProductImageSerializer,
                            ProductVideoSerializer, ProductListSerializer,
-                           ProductDetailSerializer,ProductReviewSerializer,ProductReviewCreateSerializer)
+                           ProductDetailSerializer,ProductReviewSerializer,
+                           ProductReviewCreateSerializer,
+                           AdminProductReviewSerializer,
+                           user_has_purchased_product)
 from .validators import validate_product_image_file,MAX_IMAGE_PER_PRODUCT
 
 
@@ -62,7 +65,7 @@ class ProductCategoryViewSet(ModelViewSet):
         try:
             self.perform_destroy(instance)
             return Response(status=status.HTTP_204_NO_CONTENT)
-        except models.ProtectedError:
+        except ProtectedError:
             return Response(
                 {
                     'detail': f"Cannot delete category '{instance.name}' because associated products are protected.",
@@ -468,6 +471,46 @@ class ProductReviewListCreateView(generics.ListCreateAPIView):
         )
 
 
+class ProductReviewEligibilityView(generics.GenericAPIView):
+    """
+    GET /api/v1/product/products/<product_id>/reviews/eligibility/
+    Returns whether the current user can submit a review for this product.
+    """
+    authentication_classes = [SafeStorefrontJWTAuthentication]
+    permission_classes = [AllowAny]
+
+    def get(self, request, product_id):
+        product = get_object_or_404(Product.objects.filter(is_active=True), pk=product_id)
+        user = getattr(request, 'user', None)
+        if not user or not user.is_authenticated:
+            return Response({
+                'can_review': False,
+                'has_purchased': False,
+                'has_reviewed': False,
+                'reason': 'login_required',
+            })
+
+        has_reviewed = ProductReview.objects.filter(user=user, product=product).exists()
+        has_purchased = user_has_purchased_product(user, product)
+
+        if has_reviewed:
+            reason = 'already_reviewed'
+            can_review = False
+        elif not has_purchased:
+            reason = 'purchase_required'
+            can_review = False
+        else:
+            reason = None
+            can_review = True
+
+        return Response({
+            'can_review': can_review,
+            'has_purchased': has_purchased,
+            'has_reviewed': has_reviewed,
+            'reason': reason,
+        })
+
+
 class MyReviewQuerysetMixin:
     """
     Ownership is enforced by the queryset itself: another customer's review is
@@ -498,4 +541,68 @@ class MyReviewDetailView(MyReviewQuerysetMixin, generics.RetrieveUpdateDestroyAP
     and every update resets `is_approved` to False for re-moderation.
     """
     serializer_class = ProductReviewSerializer
+
+
+class AdminProductReviewViewSet(ModelViewSet):
+    """
+    Admin-only moderation endpoints for product reviews & ratings.
+
+    GET    /api/v1/admin/reviews/          List reviews (search, filter, paginate)
+    GET    /api/v1/admin/reviews/stats/    Summary counts + average rating
+    GET    /api/v1/admin/reviews/<uuid>/   Retrieve review details
+    PATCH  /api/v1/admin/reviews/<uuid>/   Approve / reject (`is_approved`)
+    DELETE /api/v1/admin/reviews/<uuid>/   Delete review permanently
+    """
+    serializer_class = AdminProductReviewSerializer
+    permission_classes = [IsAdminPanelUser]
+    pagination_class = ProductPagination
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ['product__name', 'user__email', 'user__full_name', 'review_text']
+    ordering_fields = ['created_at', 'rating', 'is_approved']
+    ordering = ['-created_at']
+    http_method_names = ['get', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        qs = ProductReview.objects.select_related('product', 'user')
+
+        status_param = (self.request.query_params.get('status') or '').strip().lower()
+        if status_param == 'pending':
+            qs = qs.filter(is_approved=False)
+        elif status_param == 'approved':
+            qs = qs.filter(is_approved=True)
+
+        rating_param = (self.request.query_params.get('rating') or '').strip()
+        if rating_param:
+            try:
+                rating_val = int(rating_param)
+                if 1 <= rating_val <= 5:
+                    qs = qs.filter(rating=rating_val)
+            except ValueError:
+                raise ValidationError({'rating': 'Enter a rating between 1 and 5.'})
+
+        product_id = (self.request.query_params.get('product') or '').strip()
+        if product_id and product_id.lower() != 'all':
+            try:
+                product_uuid = uuid.UUID(product_id)
+                qs = qs.filter(product_id=product_uuid)
+            except ValueError:
+                raise ValidationError({'product': 'Enter a valid product id.'})
+
+        return qs
+
+    @action(detail=False, methods=['get'], url_path='stats')
+    def stats(self, request):
+        agg = ProductReview.objects.aggregate(
+            total=Count('id'),
+            approved=Count('id', filter=Q(is_approved=True)),
+            pending=Count('id', filter=Q(is_approved=False)),
+            average_rating=Avg('rating', filter=Q(is_approved=True)),
+        )
+        avg = agg['average_rating']
+        return Response({
+            'total': agg['total'] or 0,
+            'approved': agg['approved'] or 0,
+            'pending': agg['pending'] or 0,
+            'average_rating': float(round(avg, 2)) if avg is not None else None,
+        })
 

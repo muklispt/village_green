@@ -3,7 +3,6 @@ import { Link, NavLink } from "react-router-dom";
 import { Leaf, UserRound, Menu, X, LogOut, ShoppingBag } from "lucide-react";
 import useAuth from "../../hooks/useAuth";
 import useCart from "../../context/CartContext";
-import CartDrawer from "../cart/CartDrawer";
 
 /**
  * Green Village Global Navbar component
@@ -11,7 +10,7 @@ import CartDrawer from "../cart/CartDrawer";
 export default function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
-  const { totalCount, setIsCartOpen } = useCart();
+  const { totalCount } = useCart();
 
   const displayName =
     user?.full_name || (typeof user === "string" ? user : "") || user?.email?.split("@")[0] || "Patron";
@@ -77,11 +76,10 @@ export default function Navbar() {
 
           {/* Right side cart, account & mobile toggle */}
           <div className="gv-nav-right">
-            {/* Basket Button */}
-            <button
-              type="button"
+            {/* Basket Link — navigates directly to /cart page */}
+            <Link
+              to="/cart"
               className="gv-nav-cart-btn"
-              onClick={() => setIsCartOpen(true)}
               aria-label={`Open shopping basket with ${totalCount} items`}
               title="Shopping Basket"
             >
@@ -89,7 +87,7 @@ export default function Navbar() {
               {totalCount > 0 && (
                 <span className="gv-nav-cart-badge">{totalCount}</span>
               )}
-            </button>
+            </Link>
 
             {isAuthenticated ? (
               <div className="gv-nav-auth-user">
@@ -149,9 +147,6 @@ export default function Navbar() {
           </div>
         </div>
       </header>
-
-      {/* Cart Slide-out Drawer */}
-      <CartDrawer />
     </>
   );
 }

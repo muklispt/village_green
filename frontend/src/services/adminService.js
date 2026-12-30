@@ -515,3 +515,35 @@ export const deleteAdminProductVideo = async (videoId) => {
   return response.data;
 };
 
+/**
+ * Admin Product Reviews & Ratings Moderation APIs
+ */
+export const getAdminReviews = async (params = {}) => {
+  const cleanParams = {};
+  if (params.page) cleanParams.page = params.page;
+  if (params.search && params.search.trim()) cleanParams.search = params.search.trim();
+  if (params.status && params.status !== "all") cleanParams.status = params.status;
+  if (params.rating && params.rating !== "all") cleanParams.rating = params.rating;
+  if (params.ordering) cleanParams.ordering = params.ordering;
+
+  const response = await api.get("/admin/reviews/", { params: cleanParams });
+  return response.data;
+};
+
+export const getAdminReviewStats = async () => {
+  const response = await api.get("/admin/reviews/stats/");
+  return response.data;
+};
+
+export const updateAdminReviewStatus = async (reviewId, isApproved) => {
+  const response = await api.patch(`/admin/reviews/${reviewId}/`, {
+    is_approved: Boolean(isApproved),
+  });
+  return response.data;
+};
+
+export const deleteAdminReview = async (reviewId) => {
+  const response = await api.delete(`/admin/reviews/${reviewId}/`);
+  return response.data;
+};
+

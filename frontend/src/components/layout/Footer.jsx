@@ -85,7 +85,7 @@ export default function Footer() {
             <div className="gv-footer-contact-list">
               <div className="gv-footer-contact-item">
                 <MapPin size={15} />
-                <span>742 Evergreen Terrace, Agricultural District, Kochi 682001</span>
+                <span>Green Village Agricultural Hub, Kochi, Kerala</span>
               </div>
               <a href="tel:+919876543210" className="gv-footer-contact-item">
                 <Phone size={15} />
@@ -99,11 +99,8 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Middle copyright row */}
+        {/* Quick legal links row */}
         <div className="gv-footer-mid">
-          <p style={{ margin: 0 }}>
-            © {year} Green Village Inc. All rights reserved.
-          </p>
           <div className="gv-footer-mid-links">
             <a href="/#about">Privacy</a>
             <a href="/#about">Terms</a>

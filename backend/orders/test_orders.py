@@ -162,6 +162,10 @@ class CancelTests(OrderBase):
     def test_customer_cannot_cancel_after_processing_starts(self):
         from .services import update_status
         order = self.place_order()
+        Order.objects.filter(pk=order.pk).update(payment_method='cod')
+        order.payment.method = 'cod'
+        order.payment.save()
+        order.refresh_from_db()
         for status in ('confirmed', 'processing'):
             update_status(order.id, status, self.admin)
 
@@ -175,12 +179,20 @@ class CancelTests(OrderBase):
     def test_customer_can_cancel_a_confirmed_cod_order(self):
         from .services import update_status
         order = self.place_order()
+        Order.objects.filter(pk=order.pk).update(payment_method='cod')
+        order.payment.method = 'cod'
+        order.payment.save()
+        order.refresh_from_db()
         update_status(order.id, 'confirmed', self.admin)
         self.assertEqual(self.cancel(order).status_code, 200)
 
     def test_delivered_and_shipped_orders_cannot_be_cancelled(self):
         from .services import update_status
         order = self.place_order()
+        Order.objects.filter(pk=order.pk).update(payment_method='cod')
+        order.payment.method = 'cod'
+        order.payment.save()
+        order.refresh_from_db()
         for status in ('confirmed', 'processing', 'shipped'):
             update_status(order.id, status, self.admin)
         self.assertEqual(self.cancel(order).status_code, 400)
@@ -232,7 +244,15 @@ class AdminOrderTests(OrderBase):
         client.force_authenticate(self.admin)   # plain APIClient: no token at all
         self.assertEqual(client.get('/api/v1/orders/admin/').status_code, 403)
 
+    def make_cod(self, order):
+        """Convert to a legacy historical COD order for transition/filter tests."""
+        Order.objects.filter(pk=order.pk).update(payment_method='cod')
+        order.payment.method = 'cod'
+        order.payment.save()
+        order.refresh_from_db()
+
     def test_cod_order_moves_through_the_whole_flow(self):
+        self.make_cod(self.order)
         for status in ('confirmed', 'processing', 'shipped', 'delivered'):
             response = self.set_status(status, note=f'to {status}')
             self.assertEqual(response.status_code, 200, status)
@@ -245,6 +265,7 @@ class AdminOrderTests(OrderBase):
         self.assertEqual(self.stock(self.rice), 8)                           # no stock change
 
     def test_invalid_transitions_are_rejected(self):
+        self.make_cod(self.order)
         for target in ('shipped', 'delivered', 'processing', 'pending'):
             response = self.set_status(target)
             self.assertEqual(response.status_code, 400, target)
@@ -303,9 +324,11 @@ class AdminOrderTests(OrderBase):
         self.assertEqual(self.stock(self.rice), 8)
 
     def test_staff_list_filters_and_search(self):
+        self.make_cod(self.order)
         online = self.place_order(quantity=1)
         self.make_online(online)
-        self.place_order(user=self.other, quantity=1)
+        other_cod = self.place_order(user=self.other, quantity=1)
+        self.make_cod(other_cod)
 
         everything = self.client.get('/api/v1/orders/admin/')
         self.assertEqual(everything.data['count'], 3)

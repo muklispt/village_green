@@ -266,7 +266,11 @@ export function CartProvider({ children }) {
                   product.name.toLowerCase().replace(/\s+/g, "-"),
                 unit: product.unit || "unit",
                 image:
-                  (Array.isArray(product.images) && product.images[0]?.image) ||
+                  product.primary_image ||
+                  (Array.isArray(product.images) &&
+                    (typeof product.images[0] === "string"
+                      ? product.images[0]
+                      : product.images[0]?.image || product.images[0]?.url)) ||
                   product.product_img ||
                   product.image ||
                   null,

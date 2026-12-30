@@ -13,7 +13,7 @@ class CheckoutSerializer(serializers.Serializer):
     """The only things a customer may send. Prices, total, discounts, tex,
     shipping, user and payment status are never read from the request."""
 
-    payment_method = serializers.ChoiceField(choices=PaymentMethod.choices)
+    payment_method = serializers.ChoiceField(choices=PaymentMethod.choices, default=PaymentMethod.ONLINE)
     recipient_name = serializers.CharField(max_length=120)
     recipient_phone = serializers.CharField(max_length=17)
     shipping_address = serializers.CharField(min_length=5,max_length=500)
@@ -30,6 +30,11 @@ class CheckoutSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 'Enter a valid phone number, 9 to 15 digits, optionaly starting with +.'
             )
+        return value
+
+    def validate_payment_method(self, value):
+        if value != PaymentMethod.ONLINE:
+            raise serializers.ValidationError('Online payment is required for checkout.')
         return value
 
     def validate_shipping_pincode(self,value):

@@ -8,6 +8,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 
+from django.utils import timezone
+from marketing.models import Coupon, Offer
+from orders.models import Order, OrderStatus, Payment, PaymentStatus
 from product.models import Product, ProductCategory, ProductImage, ProductVariant
 
 from .models import AdminLoginAttempt
@@ -265,6 +268,25 @@ class AdminDashboardView(APIView):
                 'created_at': p.created_at.isoformat(),
             })
 
+        now = timezone.now()
+        orders_agg = Order.objects.aggregate(
+            total=Count('id'),
+            pending=Count('id', filter=Q(status=OrderStatus.PENDING)),
+            confirmed=Count('id', filter=Q(status=OrderStatus.CONFIRMED)),
+            processing=Count('id', filter=Q(status=OrderStatus.PROCESSING)),
+            shipped=Count('id', filter=Q(status=OrderStatus.SHIPPED)),
+            delivered=Count('id', filter=Q(status=OrderStatus.DELIVERED)),
+            cancelled=Count('id', filter=Q(status=OrderStatus.CANCELLED)),
+        )
+        paid_revenue = (
+            Payment.objects.filter(status=PaymentStatus.PAID)
+            .aggregate(total=Sum('amount'))['total']
+            or 0
+        )
+        refunds_pending = Payment.objects.filter(status=PaymentStatus.REFUND_PENDING).count()
+        live_offers = Offer.objects.filter(is_active=True, start_date__lte=now, end_date__gte=now).count()
+        active_coupons = Coupon.objects.filter(is_active=True, start_date__lte=now, end_date__gte=now).count()
+
         return Response({
             'products': {
                 'total': products['total'] or 0,
@@ -277,6 +299,21 @@ class AdminDashboardView(APIView):
                 'total': variants['total'] or 0,
                 'low_stock': variants['low_stock'] or 0,
                 'out_of_stock': variants['out_of_stock'] or 0,
+            },
+            'orders': {
+                'total': orders_agg['total'] or 0,
+                'pending': orders_agg['pending'] or 0,
+                'confirmed': orders_agg['confirmed'] or 0,
+                'processing': orders_agg['processing'] or 0,
+                'shipped': orders_agg['shipped'] or 0,
+                'delivered': orders_agg['delivered'] or 0,
+                'cancelled': orders_agg['cancelled'] or 0,
+                'revenue': str(paid_revenue),
+                'refunds_pending': refunds_pending,
+            },
+            'marketing': {
+                'live_offers': live_offers,
+                'active_coupons': active_coupons,
             },
             'categories': ProductCategory.objects.count(),
             'images': ProductImage.objects.count(),

@@ -54,7 +54,7 @@
 /* ── Top 2-Column Hero Grid ─────────────────────────────────────────────── */
 .gvd-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(0, 0.82fr);
   gap: clamp(18px, 2.5vw, 32px);
   align-items: start;
   margin-bottom: 22px;

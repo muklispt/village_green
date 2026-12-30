@@ -744,14 +744,9 @@ export default function OrderDetailPage() {
                 Continue Shopping
               </Link>
 
-              <Link to="/orders" className="gv-order-action-btn gv-order-action-btn--outline">
+              <Link to="/profile?tab=orders" className="gv-order-action-btn gv-order-action-btn--outline">
                 <Package size={16} />
                 View Order History
-              </Link>
-
-              <Link to="/profile?tab=orders" className="gv-order-action-btn gv-order-action-btn--outline">
-                <ShoppingBag size={16} />
-                My Orders in Profile
               </Link>
 
               <button

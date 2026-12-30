@@ -59,7 +59,7 @@ export default function CheckoutPage() {
     shipping_address: "",
     shipping_city: "",
     shipping_pincode: "",
-    payment_method: "cod", // Default to Cash on Delivery
+    payment_method: "online", // Online payment (Razorpay) is mandatory
   });
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -89,13 +89,15 @@ export default function CheckoutPage() {
 
   // Delivery calculation matching business rules
   const deliveryFee = useMemo(() => {
-    if (cartItems.length === 0) return 0;
-    return subtotal >= 500 ? 0 : 40;
-  }, [subtotal, cartItems.length]);
+    if (discountPreview && discountPreview.shipping_fee !== undefined) {
+      return parseFloat(discountPreview.shipping_fee) || 0;
+    }
+    return 0;
+  }, [discountPreview]);
 
   const amountNeededForFreeDelivery = useMemo(() => {
-    return Math.max(0, 500 - subtotal);
-  }, [subtotal]);
+    return 0;
+  }, []);
 
   const estimatedTotal = useMemo(() => {
     if (discountPreview && discountPreview.total_amount !== undefined) return parseFloat(discountPreview.total_amount) || 0;
@@ -283,7 +285,7 @@ export default function CheckoutPage() {
       }
 
       const orderPayload = {
-        payment_method: formData.payment_method,
+        payment_method: "online",
         recipient_name: formData.recipient_name.trim(),
         recipient_phone: formData.recipient_phone.replace(/\s+/g, ""),
         shipping_address: formData.shipping_address.trim(),
@@ -735,53 +737,12 @@ export default function CheckoutPage() {
                   </div>
 
                   <div className="gv-payment-tiles">
-                    {/* Option 1: Cash on Delivery (COD) - Active & Primary */}
+                    {/* Mandatory Online Payment via Razorpay */}
                     <div
-                      className={`gv-payment-tile ${formData.payment_method === "cod" ? "is-active" : ""}`}
-                      onClick={() => setFormData((p) => ({ ...p, payment_method: "cod" }))}
+                      className="gv-payment-tile is-active"
                       role="radio"
-                      aria-checked={formData.payment_method === "cod"}
+                      aria-checked="true"
                       tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === " " || e.key === "Enter") {
-                          setFormData((p) => ({ ...p, payment_method: "cod" }));
-                        }
-                      }}
-                    >
-                      <div className="gv-payment-tile-left">
-                        <div className="gv-payment-tile-icon">
-                          <Banknote size={22} />
-                        </div>
-                        <div className="gv-payment-tile-texts">
-                          <div className="gv-payment-tile-title-row">
-                            <span className="gv-payment-tile-title">Cash on Delivery (COD)</span>
-                            <span className="gv-payment-tag-badge" style={{ background: "#e8f5e9", color: "#2e7d32" }}>
-                              Recommended
-                            </span>
-                          </div>
-                          <span className="gv-payment-tile-desc">
-                            Pay in cash or scan delivery agent's UPI QR code upon doorstep delivery
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="gv-payment-radio-custom">
-                        <Check size={14} strokeWidth={3} />
-                      </div>
-                    </div>
-
-                    {/* Option 2: Online Payment via Razorpay */}
-                    <div
-                      className={`gv-payment-tile ${formData.payment_method === "online" ? "is-active" : ""}`}
-                      onClick={() => setFormData((p) => ({ ...p, payment_method: "online" }))}
-                      role="radio"
-                      aria-checked={formData.payment_method === "online"}
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === " " || e.key === "Enter") {
-                          setFormData((p) => ({ ...p, payment_method: "online" }));
-                        }
-                      }}
                     >
                       <div className="gv-payment-tile-left">
                         <div className="gv-payment-tile-icon">
@@ -791,11 +752,11 @@ export default function CheckoutPage() {
                           <div className="gv-payment-tile-title-row">
                             <span className="gv-payment-tile-title">Online Payment (UPI, Cards, Netbanking)</span>
                             <span className="gv-payment-tag-badge" style={{ background: "#e8f5e9", color: "#2e7d32" }}>
-                              Razorpay Secure
+                              Required · Razorpay Secure
                             </span>
                           </div>
                           <span className="gv-payment-tile-desc">
-                            Instant online payment via UPI, Credit/Debit Cards, or Netbanking
+                            Online payment is required to confirm your harvest order. Instant verification via UPI, Cards, or Netbanking.
                           </span>
                         </div>
                       </div>
@@ -805,7 +766,7 @@ export default function CheckoutPage() {
                       </div>
                     </div>
 
-                    {formData.payment_method === "online" && (
+                    {true && (
                       <div
                         style={{
                           marginTop: "0.5rem",

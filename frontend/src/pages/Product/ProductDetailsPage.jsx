@@ -16,23 +16,30 @@ import {
   Film,
   Loader2,
   ShieldCheck,
+  Star,
 } from "lucide-react";
 import Navbar from "../../components/layout/Navbar";
 import Footer from "../../components/layout/Footer";
 import QuantitySelector from "../../components/common/QuantitySelector";
 import ProductMediaGallery from "../../components/product/ProductMediaGallery";
+import VariantPickerModal from "../../components/product/VariantPickerModal";
 import useCart from "../../context/CartContext";
+import useAuth from "../../hooks/useAuth";
 import {
   getProductDetailsComplete,
   getProducts,
+  getProductReviews,
+  getProductReviewEligibility,
+  createProductReview,
   resolveImageUrl,
   formatPrice,
   formatVariantLabel,
   calculateDiscount,
 } from "../../services/productService";
+import { getActiveOffers, getBestOfferForProduct } from "../../services/marketingService";
 import "./ProductDetailsPage.css";
 
-function RelatedCard({ product }) {
+function RelatedCard({ product, offer, onSelectVariant }) {
   const { addToCart } = useCart();
   const [adding, setAdding] = useState(false);
 
@@ -52,20 +59,16 @@ function RelatedCard({ product }) {
 
   const handleQuickAdd = async () => {
     if (!inStock || adding) return;
-    let targetVariant = null;
     if (
-      product.has_variants &&
-      Array.isArray(product.variants) &&
-      product.variants.length > 0
+      product.has_variants ||
+      (Array.isArray(product.variants) && product.variants.length > 0)
     ) {
-      targetVariant =
-        product.variants.find(
-          (v) => (v.stock_quantity || 0) > 0 && v.is_active !== false
-        ) || product.variants[0];
+      onSelectVariant?.(product);
+      return;
     }
     try {
       setAdding(true);
-      await addToCart(product, 1, targetVariant);
+      await addToCart(product, 1, null);
     } finally {
       setAdding(false);
     }
@@ -85,7 +88,12 @@ function RelatedCard({ product }) {
               "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=600&q=80";
           }}
         />
-        <span className="gvd-rel-badge">{inStock ? "Organic" : "Sold Out"}</span>
+        <span
+          className="gvd-rel-badge"
+          style={inStock && offer ? { backgroundColor: "#b91c1c" } : undefined}
+        >
+          {inStock ? (offer ? offer.badgeText : "Organic") : "Sold Out"}
+        </span>
       </Link>
       <div className="gvd-rel-body">
         <span className="gvd-rel-cat">{product.category_name || "Produce"}</span>
@@ -93,7 +101,18 @@ function RelatedCard({ product }) {
           <Link to={`/products/${product.id}`}>{product.name}</Link>
         </h3>
         <div className="gvd-rel-footer">
-          <span className="gvd-rel-price">{formatPrice(product.price)}</span>
+          <span className="gvd-rel-price">
+          {offer ? (
+            <>
+              <span style={{ color: "#156930" }}>₹{offer.discountedPrice.toFixed(2)}</span>{" "}
+              <s style={{ fontSize: "11.5px", color: "#8b988e", fontWeight: 500 }}>
+                ₹{(parseFloat(product.price) || 0).toFixed(2)}
+              </s>
+            </>
+          ) : (
+            `₹${(parseFloat(product.price) || 0).toFixed(2)}${product.unit ? ` / ${product.unit}` : ""}`
+          )}
+        </span>
           <button
             type="button"
             className="gvd-rel-add"
@@ -113,6 +132,15 @@ export default function ProductDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { addToCart } = useCart();
+  const { isAuthenticated } = useAuth();
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewText, setReviewText] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState({ type: "", message: "" });
+  const [reviewEligibility, setReviewEligibility] = useState(null);
 
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -122,6 +150,8 @@ export default function ProductDetailsPage() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [activeTab, setActiveTab] = useState("details");
+  const [activeOffers, setActiveOffers] = useState([]);
+  const [relatedVariantProduct, setRelatedVariantProduct] = useState(null);
 
   const [selectedImage, setSelectedImage] = useState(null);
   const [mediaMode, setMediaMode] = useState("image");
@@ -189,6 +219,29 @@ export default function ProductDetailsPage() {
 
     if (id) {
       loadProduct();
+      setReviewsLoading(true);
+      getProductReviews(id)
+        .then((res) => {
+          if (isMounted) setReviews(Array.isArray(res) ? res : res?.results || []);
+        })
+        .catch(() => {
+          if (isMounted) setReviews([]);
+        })
+        .finally(() => {
+          if (isMounted) setReviewsLoading(false);
+        });
+      getActiveOffers()
+        .then((list) => {
+          if (isMounted && Array.isArray(list)) setActiveOffers(list);
+        })
+        .catch(() => {});
+      getProductReviewEligibility(id)
+        .then((data) => {
+          if (isMounted) setReviewEligibility(data);
+        })
+        .catch(() => {
+          if (isMounted) setReviewEligibility(null);
+        });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
@@ -298,12 +351,14 @@ export default function ProductDetailsPage() {
 
   const displayMrp = selectedVariant?.mrp ? parseFloat(selectedVariant.mrp) : null;
   const discountPercent = calculateDiscount(displayPrice, displayMrp);
+  const activeOffer = getBestOfferForProduct(product, activeOffers, displayPrice);
+  const effectivePrice = activeOffer ? activeOffer.discountedPrice : displayPrice;
 
   const displayUnit = selectedVariant
     ? formatVariantLabel(selectedVariant)
     : product.unit || "unit";
 
-  const subtotal = (displayPrice * quantity).toFixed(2);
+  const subtotal = (effectivePrice * quantity).toFixed(2);
 
   const handleAddToCart = async () => {
     if (!inStock || isAddingToCart) return;
@@ -418,6 +473,32 @@ export default function ProductDetailsPage() {
                   <Leaf size={13} aria-hidden="true" />
                   <span>100% Organic Certified</span>
                 </span>
+                {(product.approved_review_count || 0) > 0 && product.average_rating != null && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("reviews")}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "5px",
+                      padding: "3px 10px",
+                      borderRadius: "999px",
+                      border: "1px solid #fde68a",
+                      background: "#fefce8",
+                      color: "#854d0e",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                    title="Jump to customer reviews"
+                  >
+                    <Star size={13} fill="#eab308" stroke="#eab308" />
+                    <span>{Number(product.average_rating).toFixed(1)}</span>
+                    <span style={{ fontWeight: 500, color: "#713f12" }}>
+                      ({product.approved_review_count})
+                    </span>
+                  </button>
+                )}
                 {selectedVariant?.sku && (
                   <span className="gvd-sku-chip">
                     SKU: <strong>{selectedVariant.sku}</strong>
@@ -429,17 +510,24 @@ export default function ProductDetailsPage() {
               <div className="gvd-price-box">
                 <div className="gvd-price-line">
                   <span className="gvd-price">
-                    ₹{displayPrice.toFixed(2)}
+                    ₹{effectivePrice.toFixed(2)}
                   </span>
                   <span className="gvd-unit">/ {displayUnit}</span>
-                  {displayMrp && displayMrp > displayPrice && (
+                  {activeOffer && (
+                    <span className="gvd-mrp">₹{displayPrice.toFixed(2)}</span>
+                  )}
+                  {!activeOffer && displayMrp && displayMrp > displayPrice && (
                     <span className="gvd-mrp">₹{displayMrp.toFixed(2)}</span>
                   )}
-                  {discountPercent > 0 && (
+                  {activeOffer ? (
+                    <span className="gvd-discount-pill">
+                      {activeOffer.badgeText} · {activeOffer.name}
+                    </span>
+                  ) : discountPercent > 0 ? (
                     <span className="gvd-discount-pill">
                       {discountPercent}% OFF
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
                 <div className={`gvd-stock-row ${inStock ? "" : "is-out"}`}>
@@ -482,7 +570,9 @@ export default function ProductDetailsPage() {
                         (v.stock_quantity || 0) > 0 && v.is_active !== false;
                       const vPrice = parseFloat(v.price) || 0;
                       const vMrp = v.mrp ? parseFloat(v.mrp) : null;
-                      const vDisc = calculateDiscount(vPrice, vMrp);
+                      const vOffer = getBestOfferForProduct(product, activeOffers, vPrice);
+                      const vEffective = vOffer ? vOffer.discountedPrice : vPrice;
+                      const vDisc = vOffer ? null : calculateDiscount(vPrice, vMrp);
 
                       return (
                         <button
@@ -501,11 +591,13 @@ export default function ProductDetailsPage() {
                             {isSelected && <Check size={13} color="#156930" />}
                           </span>
                           <span className="gvd-variant-price">
-                            ₹{vPrice.toFixed(2)}
+                            ₹{vEffective.toFixed(2)}
                           </span>
-                          {vDisc > 0 && (
+                          {vOffer ? (
+                            <span className="gvd-variant-off">{vOffer.badgeText}</span>
+                          ) : vDisc > 0 ? (
                             <span className="gvd-variant-off">{vDisc}% OFF</span>
-                          )}
+                          ) : null}
                           {!isVariantInStock && (
                             <span className="gvd-variant-off">Out of stock</span>
                           )}
@@ -644,6 +736,15 @@ export default function ProductDetailsPage() {
               >
                 Storage &amp; Delivery Prep
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "reviews"}
+                className={`gvd-tab-btn ${activeTab === "reviews" ? "is-active" : ""}`}
+                onClick={() => setActiveTab("reviews")}
+              >
+                Customer Reviews ({product.approved_review_count ?? reviews.length})
+              </button>
             </div>
 
             <div className="gvd-tab-panel">
@@ -757,6 +858,187 @@ export default function ProductDetailsPage() {
                   </div>
                 </>
               )}
+
+              {activeTab === "reviews" && (
+                <>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
+                    <h2 className="gvd-panel-title" style={{ margin: 0 }}>Customer Harvest Reviews</h2>
+                    {(product.approved_review_count || 0) > 0 && product.average_rating != null && (
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", padding: "6px 14px", borderRadius: "999px", background: "#fefce8", border: "1px solid #fde68a" }}>
+                        <Star size={16} fill="#eab308" stroke="#eab308" />
+                        <strong style={{ fontSize: "15px", color: "#713f12" }}>
+                          {Number(product.average_rating).toFixed(1)} / 5
+                        </strong>
+                        <span style={{ fontSize: "12.5px", color: "#854d0e" }}>
+                          ({product.approved_review_count}{" "}
+                          {product.approved_review_count === 1 ? "review" : "reviews"})
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  {!isAuthenticated ? (
+                    <p className="gvd-panel-desc" style={{ marginBottom: "18px" }}>
+                      <Link to="/login" style={{ color: "#156930", fontWeight: 700 }}>Sign in</Link>{" "}
+                      with an account that has purchased this product to leave a rating.
+                    </p>
+                  ) : reviewEligibility && !reviewEligibility.can_review ? (
+                    <div
+                      style={{
+                        marginBottom: "20px",
+                        padding: "13px 16px",
+                        borderRadius: "10px",
+                        background: "#f4f8f3",
+                        border: "1px solid #dbe6da",
+                        fontSize: "13.5px",
+                        color: "#3a4a3e",
+                      }}
+                    >
+                      {reviewEligibility.reason === "already_reviewed" ? (
+                        <>
+                          You have already rated this product.{" "}
+                          <Link
+                            to="/profile?tab=reviews"
+                            style={{ color: "#156930", fontWeight: 700 }}
+                          >
+                            Manage your review in My Reviews
+                          </Link>
+                          .
+                        </>
+                      ) : (
+                        <>
+                          Only verified buyers who have purchased and paid for (or received) this product can submit a rating.
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setReviewSubmitting(true);
+                        setReviewFeedback({ type: "", message: "" });
+                        try {
+                          await createProductReview(product.id, {
+                            rating: reviewRating,
+                            review_text: reviewText.trim(),
+                          });
+                          setReviewText("");
+                          setReviewRating(5);
+                          setReviewEligibility({
+                            can_review: false,
+                            has_purchased: true,
+                            has_reviewed: true,
+                            reason: "already_reviewed",
+                          });
+                          setReviewFeedback({
+                            type: "success",
+                            message: "Thank you! Your rating has been submitted and is pending admin approval.",
+                          });
+                        } catch (err) {
+                          const msg =
+                            err?.response?.data?.detail ||
+                            err?.response?.data?.non_field_errors?.[0] ||
+                            "Could not submit your review. Only verified buyers can rate this product.";
+                          setReviewFeedback({ type: "error", message: msg });
+                        } finally {
+                          setReviewSubmitting(false);
+                        }
+                      }}
+                      style={{ marginBottom: "22px", padding: "16px", borderRadius: "10px", background: "#f4f8f3", border: "1px solid #e1eae0", display: "flex", flexDirection: "column", gap: "10px" }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                        <span style={{ fontSize: "13px", fontWeight: 700 }}>Your Rating:</span>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setReviewRating(n)}
+                            style={{ background: "none", border: "none", cursor: "pointer", padding: "2px" }}
+                            aria-label={`Rate ${n} stars`}
+                          >
+                            <Star
+                              size={20}
+                              fill={n <= reviewRating ? "#eab308" : "none"}
+                              stroke={n <= reviewRating ? "#eab308" : "#94a3b8"}
+                            />
+                          </button>
+                        ))}
+                        <span style={{ fontSize: "12.5px", color: "#4f5f53", fontWeight: 600 }}>
+                          ({reviewRating} / 5)
+                        </span>
+                      </div>
+                      <textarea
+                        rows={2}
+                        placeholder="Share how fresh and delicious this harvest was (optional)..."
+                        value={reviewText}
+                        onChange={(e) => setReviewText(e.target.value)}
+                        style={{ width: "100%", padding: "10px 12px", borderRadius: "8px", border: "1px solid #cdd9cb", fontSize: "13.5px", background: "#fff" }}
+                      />
+                      {reviewFeedback.message && (
+                        <div style={{ fontSize: "12.5px", fontWeight: 600, color: reviewFeedback.type === "error" ? "#b91c1c" : "#156930" }}>
+                          {reviewFeedback.message}
+                        </div>
+                      )}
+                      <div>
+                        <button
+                          type="submit"
+                          disabled={reviewSubmitting}
+                          style={{ padding: "8px 18px", borderRadius: "8px", border: "none", background: "#156930", color: "#fff", fontSize: "13px", fontWeight: 700, cursor: "pointer" }}
+                        >
+                          {reviewSubmitting ? "Submitting…" : "Submit Rating"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {reviewsLoading ? (
+                    <p style={{ color: "#5b6b5f", fontSize: "13.5px" }}>Loading reviews…</p>
+                  ) : reviews.length === 0 ? (
+                    <p style={{ color: "#5b6b5f", fontSize: "13.5px" }}>No approved reviews yet. Be the first to rate this harvest!</p>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                      {reviews.map((rev) => (
+                        <article key={rev.id} style={{ padding: "14px 16px", borderRadius: "10px", border: "1px solid #e4ece2", background: "#fbfdf9" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "6px", flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                              <strong style={{ fontSize: "13.5px", color: "#111c14" }}>
+                                {rev.display_name || rev.user_name || rev.user?.full_name || "Verified Customer"}
+                              </strong>
+                              {rev.created_at && (
+                                <span style={{ fontSize: "11.5px", color: "#6b7a6f" }}>
+                                  {new Date(rev.created_at).toLocaleDateString("en-IN", {
+                                    year: "numeric",
+                                    month: "short",
+                                    day: "numeric",
+                                  })}
+                                </span>
+                              )}
+                            </div>
+                            <span style={{ display: "inline-flex", gap: "2px" }}>
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  size={13}
+                                  fill={n <= rev.rating ? "#eab308" : "none"}
+                                  stroke={n <= rev.rating ? "#eab308" : "#cbd5e1"}
+                                />
+                              ))}
+                            </span>
+                          </div>
+                          {rev.review_text ? (
+                            <p style={{ margin: 0, fontSize: "13.5px", color: "#3a4a3e", lineHeight: 1.55 }}>
+                              {rev.review_text}
+                            </p>
+                          ) : (
+                            <p style={{ margin: 0, fontSize: "12.5px", color: "#6b7a6f", fontStyle: "italic" }}>
+                              Rated {rev.rating} out of 5 stars.
+                            </p>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </section>
 
@@ -778,7 +1060,12 @@ export default function ProductDetailsPage() {
 
               <div className="gvd-related-grid">
                 {relatedProducts.map((rel) => (
-                  <RelatedCard key={rel.id} product={rel} />
+                  <RelatedCard
+                    key={rel.id}
+                    product={rel}
+                    offer={getBestOfferForProduct(rel, activeOffers)}
+                    onSelectVariant={setRelatedVariantProduct}
+                  />
                 ))}
               </div>
             </section>
@@ -787,6 +1074,14 @@ export default function ProductDetailsPage() {
       </main>
 
       <Footer />
+
+      {relatedVariantProduct && (
+        <VariantPickerModal
+          product={relatedVariantProduct}
+          offers={activeOffers}
+          onClose={() => setRelatedVariantProduct(null)}
+        />
+      )}
     </div>
   );
 }
