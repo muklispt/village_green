@@ -36,14 +36,12 @@ SECRET_KEY = os.getenv('SECRET_KEY')
 DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 't', 'yes')
 
 ALLOWED_HOSTS = [host.strip()
-                 for host in os.getenv('ALLOWED_HOSTS').split(',')
+                 for host in os.getenv('ALLOWED_HOSTS', '').split(',')
                  if host.strip()]
-                 
+
 CORS_ALLOWED_ORIGINS = [
-     origin.strip()
-    for origin in os.getenv(
-        "CORS_ALLOWED_ORIGINS"
-    ).split(",")
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", '').split(",")
     if origin.strip()
 ]
 
@@ -107,6 +105,8 @@ REST_FRAMEWORK = {
         'orders':'60/minute',
         'checkout':'10/minute',
         'order':'60/minute',
+        'marketing-public': '120/minute',
+        'marketing-preview': '60/minute',
     },
 }
 
@@ -302,3 +302,12 @@ RAZORPAY_KEY_ID = os.getenv('RAZORPAY_KEY_ID', '').strip()
 RAZORPAY_KEY_SECRET = os.getenv('RAZORPAY_KEY_SECRET', '').strip()
 RAZORPAY_WEBHOOK_SECRET = os.getenv('RAZORPAY_WEBHOOK_SECRET', '').strip()
 RAZORPAY_CURRENCY = os.getenv('RAZORPAY_CURRENCY', 'INR').strip()
+
+# ---- Production security hardening (enabled when DEBUG is False) ----
+if not DEBUG:
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1', 't', 'yes')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True

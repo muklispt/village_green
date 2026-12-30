@@ -579,3 +579,96 @@ class ReviewAdminModerationTests(ReviewTestBase):
         self.run_admin_action('reject_reviews', self.review)
         self.review.refresh_from_db()
         self.assertFalse(self.review.is_approved)
+
+
+class AdminPanelReviewAPITests(ReviewTestBase):
+    """Tests for custom admin panel review moderation API (/api/v1/admin/reviews/)."""
+
+    def setUp(self):
+        super().setUp()
+        from adminpanel.tokens import AdminRefreshToken
+        self.admin.role = 'admin'
+        self.admin.save(update_fields=['role'])
+        self.admin_token = str(AdminRefreshToken.for_user(self.admin).access_token)
+        self.api_list_url = '/api/v1/admin/reviews/'
+        self.api_stats_url = '/api/v1/admin/reviews/stats/'
+        self.pending = self.make_review(
+            user=self.customer, rating=3, text='Pending review sample', approved=False
+        )
+        self.approved = self.make_review(
+            user=self.other_customer, rating=5, text='Approved review sample', approved=True
+        )
+
+    def _auth_admin(self):
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.admin_token}')
+
+    def test_unauthenticated_rejected(self):
+        response = self.client.get(self.api_list_url)
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_customer_rejected(self):
+        self.client.force_authenticate(user=self.customer)
+        response = self.client.get(self.api_list_url)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_admin_can_list_filter_and_search(self):
+        self._auth_admin()
+        res_all = self.client.get(self.api_list_url)
+        self.assertEqual(res_all.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_all.data['count'], 2)
+
+        res_pending = self.client.get(f'{self.api_list_url}?status=pending')
+        self.assertEqual(res_pending.status_code, status.HTTP_200_OK)
+        self.assertEqual([r['id'] for r in res_pending.data['results']], [str(self.pending.id)])
+
+        res_rating = self.client.get(f'{self.api_list_url}?rating=5')
+        self.assertEqual(res_rating.status_code, status.HTTP_200_OK)
+        self.assertEqual([r['id'] for r in res_rating.data['results']], [str(self.approved.id)])
+
+        res_search = self.client.get(f'{self.api_list_url}?search=Pending')
+        self.assertEqual(res_search.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_search.data['count'], 1)
+
+    def test_admin_stats_endpoint(self):
+        self._auth_admin()
+        response = self.client.get(self.api_stats_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data['total'], 2)
+        self.assertEqual(response.data['approved'], 1)
+        self.assertEqual(response.data['pending'], 1)
+        self.assertEqual(response.data['average_rating'], 5.0)
+
+    def test_admin_can_approve_and_hide_review(self):
+        self._auth_admin()
+        detail_url = f'{self.api_list_url}{self.pending.id}/'
+
+        approve_res = self.client.patch(detail_url, {'is_approved': True}, format='json')
+        self.assertEqual(approve_res.status_code, status.HTTP_200_OK)
+        self.pending.refresh_from_db()
+        self.assertTrue(self.pending.is_approved)
+
+        hide_res = self.client.patch(detail_url, {'is_approved': False}, format='json')
+        self.assertEqual(hide_res.status_code, status.HTTP_200_OK)
+        self.pending.refresh_from_db()
+        self.assertFalse(self.pending.is_approved)
+
+    def test_admin_cannot_rewrite_review_content(self):
+        self._auth_admin()
+        detail_url = f'{self.api_list_url}{self.pending.id}/'
+        res = self.client.patch(
+            detail_url,
+            {'is_approved': True, 'rating': 1, 'review_text': 'Altered by admin'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.pending.refresh_from_db()
+        self.assertTrue(self.pending.is_approved)
+        self.assertEqual(self.pending.rating, 3)
+        self.assertEqual(self.pending.review_text, 'Pending review sample')
+
+    def test_admin_can_delete_review(self):
+        self._auth_admin()
+        detail_url = f'{self.api_list_url}{self.pending.id}/'
+        res = self.client.delete(detail_url)
+        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(ProductReview.objects.filter(id=self.pending.id).exists())

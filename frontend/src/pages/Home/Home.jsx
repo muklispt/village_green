@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import Navbar from "../../components/layout/Navbar";
 import Footer from "../../components/layout/Footer";
+import VariantPickerModal from "../../components/product/VariantPickerModal";
 import useCart from "../../context/CartContext";
 import {
   getCategories,
@@ -30,6 +31,7 @@ import {
   resolveImageUrl,
   formatPrice,
 } from "../../services/productService";
+import { getActiveOffers } from "../../services/marketingService";
 import "./Home.css";
 
 function getCategoryIcon(name = "") {
@@ -67,7 +69,56 @@ const TESTIMONIALS = [
   },
 ];
 
-function HomeProductCard({ product }) {
+function getBestOfferForProduct(product, offers) {
+  if (!product || !Array.isArray(offers) || offers.length === 0) return null;
+  const prodId = String(product.id);
+  const catId = String(
+    typeof product.product_category === "object"
+      ? product.product_category?.id ?? ""
+      : product.product_category ?? ""
+  );
+  const basePrice = parseFloat(product.price) || 0;
+  if (basePrice <= 0) return null;
+
+  let best = null;
+  let bestSaving = 0;
+
+  for (const offer of offers) {
+    let matches = false;
+    if (offer.applicable_type === "all_products") {
+      matches = true;
+    } else if (offer.applicable_type === "specific_products") {
+      matches = Array.isArray(offer.product_ids) && offer.product_ids.includes(prodId);
+    } else if (offer.applicable_type === "categories") {
+      matches = Array.isArray(offer.category_ids) && offer.category_ids.includes(catId);
+    }
+    if (!matches) continue;
+
+    const val = parseFloat(offer.discount_value) || 0;
+    let saving = offer.discount_type === "percentage" ? (basePrice * val) / 100 : val;
+    if (offer.maximum_discount != null) {
+      const cap = parseFloat(offer.maximum_discount);
+      if (!Number.isNaN(cap) && cap > 0) saving = Math.min(saving, cap);
+    }
+    saving = Math.min(saving, basePrice);
+
+    if (saving > bestSaving) {
+      bestSaving = saving;
+      best = {
+        ...offer,
+        saving,
+        discountedPrice: Math.max(0, basePrice - saving),
+        badgeText:
+          offer.discount_type === "percentage"
+            ? `${Number(val).toString()}% OFF`
+            : `₹${Number(val).toString()} OFF`,
+      };
+    }
+  }
+  return best;
+}
+
+function HomeProductCard({ product, offer, onSelectVariant }) {
   const { addToCart } = useCart();
   const [isAdding, setIsAdding] = useState(false);
 
@@ -86,7 +137,8 @@ function HomeProductCard({ product }) {
     product.product_img;
 
   const imageUrl = resolveImageUrl(rawImage);
-  const priceText = formatPrice(product.price);
+  const basePriceNum = parseFloat(product.price) || 0;
+  const priceText = `₹${basePriceNum.toFixed(2)}`;
   const unitText = product.unit ? `/ ${product.unit}` : "";
 
   const handleQuickAdd = async (e) => {
@@ -94,21 +146,17 @@ function HomeProductCard({ product }) {
     e.stopPropagation();
     if (!inStock || isAdding) return;
 
-    let targetVariant = null;
     if (
-      product.has_variants &&
-      Array.isArray(product.variants) &&
-      product.variants.length > 0
+      product.has_variants ||
+      (Array.isArray(product.variants) && product.variants.length > 0)
     ) {
-      targetVariant =
-        product.variants.find(
-          (v) => (v.stock_quantity || 0) > 0 && v.is_active !== false
-        ) || product.variants[0];
+      onSelectVariant?.(product);
+      return;
     }
 
     try {
       setIsAdding(true);
-      await addToCart(product, 1, targetVariant);
+      await addToCart(product, 1, null);
     } finally {
       setIsAdding(false);
     }
@@ -130,14 +178,19 @@ function HomeProductCard({ product }) {
         />
         <span
           className={`gvh-prod-badge ${inStock ? "" : "gvh-prod-badge--soldout"}`}
+          style={inStock && offer ? { backgroundColor: "#b91c1c" } : undefined}
         >
-          {inStock ? "Organic" : "Sold Out"}
+          {inStock ? (offer ? offer.badgeText : "Organic") : "Sold Out"}
         </span>
       </Link>
 
       <div className="gvh-prod-body">
         <span className="gvh-prod-origin">
-          {product.category_name || "Green Village Farm"}
+          {offer ? (
+            <span style={{ color: "#b91c1c", fontWeight: 700 }}>{offer.name}</span>
+          ) : (
+            product.category_name || "Green Village Farm"
+          )}
         </span>
 
         <h3 className="gvh-prod-title">
@@ -164,7 +217,18 @@ function HomeProductCard({ product }) {
 
         <div className="gvh-prod-footer">
           <div className="gvh-prod-price-wrap">
-            <span className="gvh-prod-price">{priceText}</span>
+            {offer ? (
+              <>
+                <span className="gvh-prod-price" style={{ color: "#156930" }}>
+                  ₹{offer.discountedPrice.toFixed(2)}
+                </span>
+                <span style={{ fontSize: "12px", color: "#8b988e", textDecoration: "line-through" }}>
+                  {priceText}
+                </span>
+              </>
+            ) : (
+              <span className="gvh-prod-price">{priceText}</span>
+            )}
             {unitText && <span className="gvh-prod-unit">{unitText}</span>}
           </div>
 
@@ -191,6 +255,8 @@ function HomeProductCard({ product }) {
 export default function Home() {
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
+  const [activeOffers, setActiveOffers] = useState([]);
+  const [variantProduct, setVariantProduct] = useState(null);
   const [selectedCategoryTab, setSelectedCategoryTab] = useState("all");
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
@@ -232,6 +298,11 @@ export default function Home() {
       }
     }
     loadProducts();
+    getActiveOffers()
+      .then((list) => {
+        if (isMounted && Array.isArray(list)) setActiveOffers(list);
+      })
+      .catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -251,17 +322,30 @@ export default function Home() {
     return map;
   }, [products]);
 
+  const { offeredProducts, regularProducts } = useMemo(() => {
+    const offered = [];
+    const regular = [];
+    products.forEach((p) => {
+      const bestOffer = getBestOfferForProduct(p, activeOffers);
+      if (bestOffer) {
+        offered.push({ product: p, offer: bestOffer });
+      } else {
+        regular.push(p);
+      }
+    });
+    return { offeredProducts: offered, regularProducts: regular };
+  }, [products, activeOffers]);
+
   const filteredProducts = useMemo(() => {
-    const list =
-      selectedCategoryTab === "all"
-        ? products
-        : products.filter(
-            (p) =>
-              p.product_category === selectedCategoryTab ||
-              p.product_category?.id === selectedCategoryTab
-          );
-    return list;
-  }, [products, selectedCategoryTab]);
+    const baseList = offeredProducts.length > 0 ? regularProducts : products;
+    return selectedCategoryTab === "all"
+      ? baseList
+      : baseList.filter(
+          (p) =>
+            p.product_category === selectedCategoryTab ||
+            p.product_category?.id === selectedCategoryTab
+        );
+  }, [offeredProducts.length, regularProducts, products, selectedCategoryTab]);
 
   const displayedCategories = categories.slice(0, 6);
   const filterCategories = categories.slice(0, 4);
@@ -319,7 +403,7 @@ export default function Home() {
 
               <div className="gvh-hero-media">
                 <img
-                  src="https://images.unsplash.com/photo-1592921870789-04563d55041c?auto=format&fit=crop&w=1200&q=80"
+                  src="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=1200&q=80"
                   alt="Fresh organic vegetables and tomatoes growing on the farm"
                   className="gvh-hero-img"
                 />
@@ -402,6 +486,40 @@ export default function Home() {
           </div>
         </section>
 
+        {/* 2.5. SPECIAL OFFERS — OFFER-APPLIED PRODUCTS */}
+        {offeredProducts.length > 0 && (
+          <section className="gvh-section gvh-section--white" aria-label="Special Offer Products">
+            <div className="gvh-container">
+              <div className="gvh-section-head">
+                <div>
+                  <span className="gvh-eyebrow" style={{ color: "#b91c1c" }}>
+                    Limited-Time Deals
+                  </span>
+                  <h2 className="gvh-section-title" style={{ display: "inline-flex", alignItems: "center", gap: "10px" }}>
+                    <Sparkles size={22} color="#b91c1c" aria-hidden="true" />
+                    <span>Special Offer Products ({offeredProducts.length})</span>
+                  </h2>
+                </div>
+                <Link to="/products" className="gvh-btn gvh-btn--muted">
+                  <span>View All Deals</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="gvh-prod-grid">
+                {offeredProducts.map(({ product: prod, offer }) => (
+                  <HomeProductCard
+                    key={prod.id}
+                    product={prod}
+                    offer={offer}
+                    onSelectVariant={setVariantProduct}
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* 3. FEATURED PRODUCTS */}
         <section className="gvh-section gvh-section--surface">
           <div className="gvh-container">
@@ -470,7 +588,11 @@ export default function Home() {
             ) : (
               <div className="gvh-prod-grid">
                 {filteredProducts.slice(0, 8).map((prod) => (
-                  <HomeProductCard key={prod.id} product={prod} />
+                  <HomeProductCard
+                    key={prod.id}
+                    product={prod}
+                    onSelectVariant={setVariantProduct}
+                  />
                 ))}
               </div>
             )}
@@ -484,23 +606,36 @@ export default function Home() {
               <div>
                 <span className="gvh-promo-pill">
                   <Sparkles size={13} aria-hidden="true" />
-                  <span>Seasonal Harvest Special</span>
+                  <span>{activeOffers.length > 0 ? "Live Automatic Offer" : "Seasonal Harvest Special"}</span>
                 </span>
                 <h2 className="gvh-promo-title">
-                  Get 20% Off Your First Farm Box Subscription
+                  {activeOffers.length > 0
+                    ? activeOffers[0].name
+                    : "Get 20% Off Your First Farm Box Subscription"}
                 </h2>
                 <p className="gvh-promo-desc">
-                  Curated weekly selections of seasonal vegetables, orchard
-                  fruits, and farm-fresh produce delivered right to your
-                  doorstep with zero delivery fees.
+                  {activeOffers.length > 0 && activeOffers[0].description
+                    ? activeOffers[0].description
+                    : "Curated weekly selections of seasonal vegetables, orchard fruits, and farm-fresh produce delivered right to your doorstep with zero delivery fees."}
                 </p>
                 <div className="gvh-promo-actions">
                   <Link to="/products" className="gvh-btn gvh-btn--light">
-                    <span>Claim Offer Now</span>
+                    <span>{activeOffers.length > 0 ? "Shop Offer Now" : "Claim Offer Now"}</span>
                   </Link>
-                  <span className="gvh-promo-code">
-                    Use code: <strong>HARVEST20</strong>
-                  </span>
+                  {activeOffers.length > 0 ? (
+                    <span className="gvh-promo-code">
+                      Auto-applied:{" "}
+                      <strong>
+                        {activeOffers[0].discount_type === "percentage"
+                          ? `${activeOffers[0].discount_value}% OFF`
+                          : `₹${activeOffers[0].discount_value} OFF`}
+                      </strong>
+                    </span>
+                  ) : (
+                    <span className="gvh-promo-code">
+                      Use code: <strong>HARVEST20</strong>
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -630,6 +765,14 @@ export default function Home() {
       </main>
 
       <Footer />
+
+      {variantProduct && (
+        <VariantPickerModal
+          product={variantProduct}
+          offers={activeOffers}
+          onClose={() => setVariantProduct(null)}
+        />
+      )}
     </div>
   );
 }

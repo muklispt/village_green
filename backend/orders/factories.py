@@ -48,7 +48,7 @@ def put_in_cart(user,product,quantity=1,variant=None):
 
 def checkout_payload(**overrides):
     data={
-        'payment_method':'cod',
+        'payment_method':'online',
         'recipient_name':'Asha Nair',
         'recipient_phone':'+919876543210',
         'shipping_address':'12 Garden Road, Mavoor',
@@ -87,6 +87,7 @@ class OrderBase(APITestCase):
             cache.clear()
 
         self.checkout_url = '/api/v1/orders/checkout/'
+        self.start_patch('orders.razorpay_client.is_configured', return_value=True)
         self.client.force_authenticate(self.user)
 
     # ---- helpers
@@ -94,7 +95,7 @@ class OrderBase(APITestCase):
         extra = overrides.pop('headers', {})
         return self.client.post(self.checkout_url, checkout_payload(**overrides), format='json', **extra)
 
-    def place_order(self, method='cod', user=None, product=None, quantity=2, **overrides):
+    def place_order(self, method='online', user=None, product=None, quantity=2, **overrides):
         """Put `quantity` x product (default rice) in the cart of `user` (default the
         buyer), check out as that user, then restore whoever was logged in."""
         from .models import Order

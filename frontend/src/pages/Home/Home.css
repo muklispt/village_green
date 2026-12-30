@@ -683,8 +683,13 @@
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 28px 16px 14px;
-  background: linear-gradient(to top, rgba(10, 26, 15, 0.82), transparent);
+  padding: 40px 18px 16px;
+  background: linear-gradient(
+    to top,
+    rgba(6, 20, 11, 0.92) 0%,
+    rgba(6, 20, 11, 0.62) 55%,
+    transparent 100%
+  );
   display: flex;
   flex-direction: column;
   gap: 2px;

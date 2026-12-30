@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Navbar from "../../components/layout/Navbar";
 import Footer from "../../components/layout/Footer";
+import VariantPickerModal from "../../components/product/VariantPickerModal";
 import useCart from "../../context/CartContext";
 import {
   getCategories,
@@ -22,9 +23,10 @@ import {
   resolveImageUrl,
   formatPrice,
 } from "../../services/productService";
+import { getActiveOffers, getBestOfferForProduct } from "../../services/marketingService";
 import "./ProductListingPage.css";
 
-function MarketplaceProductCard({ product }) {
+function MarketplaceProductCard({ product, offer, onSelectVariant }) {
   const { addToCart } = useCart();
   const [isAdding, setIsAdding] = useState(false);
 
@@ -43,27 +45,24 @@ function MarketplaceProductCard({ product }) {
     product.product_img;
 
   const imageUrl = resolveImageUrl(rawImage);
-  const priceText = formatPrice(product.price);
+  const basePriceNum = parseFloat(product.price) || 0;
+  const priceText = `₹${basePriceNum.toFixed(2)}`;
   const unitText = product.unit ? `/ ${product.unit}` : "";
 
   const handleAdd = async () => {
     if (!inStock || isAdding) return;
 
-    let targetVariant = null;
     if (
-      product.has_variants &&
-      Array.isArray(product.variants) &&
-      product.variants.length > 0
+      product.has_variants ||
+      (Array.isArray(product.variants) && product.variants.length > 0)
     ) {
-      targetVariant =
-        product.variants.find(
-          (v) => (v.stock_quantity || 0) > 0 && v.is_active !== false
-        ) || product.variants[0];
+      onSelectVariant?.(product);
+      return;
     }
 
     try {
       setIsAdding(true);
-      await addToCart(product, 1, targetVariant);
+      await addToCart(product, 1, null);
     } finally {
       setIsAdding(false);
     }
@@ -85,14 +84,19 @@ function MarketplaceProductCard({ product }) {
         />
         <span
           className={`gvm-card-badge ${inStock ? "" : "gvm-card-badge--soldout"}`}
+          style={inStock && offer ? { backgroundColor: "#b91c1c" } : undefined}
         >
-          {inStock ? "Organic" : "Sold Out"}
+          {inStock ? (offer ? offer.badgeText : "Organic") : "Sold Out"}
         </span>
       </Link>
 
       <div className="gvm-card-body">
         <span className="gvm-card-cat">
-          {product.category_name || "Organic Produce"}
+          {offer ? (
+            <span style={{ color: "#b91c1c", fontWeight: 700 }}>{offer.name}</span>
+          ) : (
+            product.category_name || "Organic Produce"
+          )}
         </span>
 
         <h3 className="gvm-card-title">
@@ -108,7 +112,18 @@ function MarketplaceProductCard({ product }) {
 
         <div className="gvm-card-price-row">
           <div className="gvm-price-group">
-            <span className="gvm-price">{priceText}</span>
+            {offer ? (
+              <>
+                <span className="gvm-price" style={{ color: "#156930" }}>
+                  ₹{offer.discountedPrice.toFixed(2)}
+                </span>
+                <span style={{ fontSize: "12px", color: "#8b988e", textDecoration: "line-through" }}>
+                  {priceText}
+                </span>
+              </>
+            ) : (
+              <span className="gvm-price">{priceText}</span>
+            )}
             {unitText && <span className="gvm-unit">{unitText}</span>}
           </div>
 
@@ -134,12 +149,8 @@ function MarketplaceProductCard({ product }) {
             ) : (
               <ShoppingCart size={14} aria-hidden="true" />
             )}
-            <span>{isAdding ? "Adding…" : "Add"}</span>
+            <span>{isAdding ? "Adding…" : inStock ? "Add to Cart" : "Out of Stock"}</span>
           </button>
-
-          <Link to={`/products/${product.id}`} className="gvm-btn-details">
-            Details
-          </Link>
         </div>
       </div>
     </article>
@@ -154,6 +165,7 @@ export default function ProductListingPage() {
   const currentPage = parseInt(searchParams.get("page") || "1", 10);
 
   const [categories, setCategories] = useState([]);
+  const [activeOffers, setActiveOffers] = useState([]);
   const [productsData, setProductsData] = useState({
     count: 0,
     next: null,
@@ -168,6 +180,7 @@ export default function ProductListingPage() {
   const [maxPrice, setMaxPrice] = useState("");
   const [viewMode, setViewMode] = useState("grid");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [variantProduct, setVariantProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -217,6 +230,11 @@ export default function ProductListingPage() {
       }
     }
     loadCategories();
+    getActiveOffers()
+      .then((list) => {
+        if (isMounted && Array.isArray(list)) setActiveOffers(list);
+      })
+      .catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -353,9 +371,9 @@ export default function ProductListingPage() {
         <div className="gvm-container">
           {/* Compact Breadcrumb */}
           <nav className="gvm-breadcrumb" aria-label="Breadcrumb">
-            <Link to="/">Marketplace</Link>
+            <Link to="/">Home</Link>
             <ChevronRight size={13} aria-hidden="true" />
-            <strong>All Fresh Produce</strong>
+            <strong>Marketplace</strong>
           </nav>
 
           {/* Compact Header */}
@@ -514,7 +532,7 @@ export default function ProductListingPage() {
                 className="gvm-apply-btn"
                 onClick={() => setMobileFilterOpen(false)}
               >
-                Apply Filters
+                Done / View Results
               </button>
             </aside>
 
@@ -634,7 +652,12 @@ export default function ProductListingPage() {
                     }`}
                   >
                     {displayedProducts.map((prod) => (
-                      <MarketplaceProductCard key={prod.id} product={prod} />
+                      <MarketplaceProductCard
+                        key={prod.id}
+                        product={prod}
+                        offer={getBestOfferForProduct(prod, activeOffers)}
+                        onSelectVariant={setVariantProduct}
+                      />
                     ))}
                   </div>
 
@@ -700,6 +723,14 @@ export default function ProductListingPage() {
       </main>
 
       <Footer />
+
+      {variantProduct && (
+        <VariantPickerModal
+          product={variantProduct}
+          offers={activeOffers}
+          onClose={() => setVariantProduct(null)}
+        />
+      )}
     </div>
   );
 }

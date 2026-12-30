@@ -29,6 +29,7 @@ class PublicActiveOffersView(APIView):
     """Return currently live automatic offers for storefront display."""
 
     permission_classes = [AllowAny]
+    throttle_scope = 'marketing-public'
 
     def get(self, request):
         now = timezone.now()
@@ -48,6 +49,7 @@ class DiscountPreviewView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
+    throttle_scope = 'marketing-preview'
 
     def post(self, request):
         serializer = DiscountPreviewRequestSerializer(data=request.data)

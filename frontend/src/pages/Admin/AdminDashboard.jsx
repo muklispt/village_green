@@ -14,6 +14,10 @@ import {
   Eye,
   Edit2,
   ExternalLink,
+  ShoppingBag,
+  Tag,
+  Ticket,
+  RotateCcw,
 } from "lucide-react";
 import { getAdminDashboard } from "../../services/adminService";
 import AdminProductModal from "../../components/admin/AdminProductModal";
@@ -72,6 +76,56 @@ export default function AdminDashboard() {
   }
 
   const kpis = [
+    {
+      label: "Total Orders",
+      value: data?.orders?.total ?? 0,
+      icon: ShoppingBag,
+      bgColor: "#ecfdf5",
+      iconColor: "#047857",
+      subtext: `${data?.orders?.pending ?? 0} pending · ${data?.orders?.delivered ?? 0} delivered`,
+      link: "/admin/orders",
+      linkLabel: "Manage orders",
+    },
+    {
+      label: "Verified Revenue",
+      value: `₹${Number(data?.orders?.revenue ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`,
+      icon: IndianRupee,
+      bgColor: "#f0fdf4",
+      iconColor: "#15803d",
+      subtext: "Sum of paid orders",
+      link: "/admin/orders",
+      linkLabel: "View order payments",
+    },
+    {
+      label: "Pending Refunds",
+      value: data?.orders?.refunds_pending ?? 0,
+      icon: RotateCcw,
+      bgColor: (data?.orders?.refunds_pending ?? 0) > 0 ? "#fef2f2" : "#f8fafc",
+      iconColor: (data?.orders?.refunds_pending ?? 0) > 0 ? "#dc2626" : "#64748b",
+      subtext: "Orders awaiting manual refund",
+      link: "/admin/orders",
+      linkLabel: "Review refunds",
+    },
+    {
+      label: "Live Offers",
+      value: data?.marketing?.live_offers ?? 0,
+      icon: Tag,
+      bgColor: "#fef3c7",
+      iconColor: "#b45309",
+      subtext: "Active automatic promotions",
+      link: "/admin/offers",
+      linkLabel: "Manage offers",
+    },
+    {
+      label: "Active Coupons",
+      value: data?.marketing?.active_coupons ?? 0,
+      icon: Ticket,
+      bgColor: "#dbeafe",
+      iconColor: "#1d4ed8",
+      subtext: "Currently redeemable codes",
+      link: "/admin/coupons",
+      linkLabel: "Manage coupons",
+    },
     {
       label: "Registered Users",
       value: data?.customers ?? 0,

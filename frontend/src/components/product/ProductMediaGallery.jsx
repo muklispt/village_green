@@ -365,7 +365,7 @@ export default function ProductMediaGallery({
         onTouchEnd={handleTouchEnd}
         style={{
           position: "relative",
-          height: "440px",
+          height: "clamp(360px, 42vw, 540px)",
           borderRadius: "16px",
           overflow: "hidden",
           backgroundColor: currentItem.type === "video" ? "#0a110b" : "#f7faf5",
@@ -508,7 +508,8 @@ export default function ProductMediaGallery({
               style={{
                 width: "100%",
                 height: "100%",
-                objectFit: "cover",
+                objectFit: "contain",
+                backgroundColor: "#f3f7f2",
                 display: "block",
                 transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
                 transform: isZooming ? `scale(${zoomScale})` : "scale(1)",

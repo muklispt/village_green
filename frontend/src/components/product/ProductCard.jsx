@@ -1,7 +1,8 @@
-import React, { useState, useRef, useMemo, useEffect } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ShoppingBag, Check, AlertCircle, Loader2 } from "lucide-react";
 import useCart from "../../context/CartContext";
+import VariantPickerModal from "./VariantPickerModal";
 import { resolveImageUrl, formatPrice } from "../../services/productService";
 
 /**
@@ -13,18 +14,13 @@ export default function ProductCard({ product }) {
   const { addToCart } = useCart();
   const [isHovered, setIsHovered] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [showVariantModal, setShowVariantModal] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const cardMediaRef = useRef(null);
 
-  if (!product) return null;
-
-  const inStock = product.is_in_stock !== undefined
-    ? Boolean(product.is_in_stock)
-    : (Number(product.stock_quantity) > 0);
-
-  // Available images list for card preview if present
   const cardImages = useMemo(() => {
+    if (!product) return [null];
     const list = [];
     if (product.primary_image) list.push(product.primary_image);
     if (Array.isArray(product.images) && product.images.length > 0) {
@@ -39,17 +35,19 @@ export default function ProductCard({ product }) {
     return list.length > 0 ? list : [null];
   }, [product]);
 
-  // Optional auto-slide on hover if product has multiple images
   useEffect(() => {
-    if (!isHovered || cardImages.length <= 1) {
-      setActiveImageIndex(0);
-      return;
-    }
+    if (!isHovered || cardImages.length <= 1) return undefined;
     const interval = setInterval(() => {
       setActiveImageIndex((prev) => (prev + 1) % cardImages.length);
     }, 2000);
     return () => clearInterval(interval);
   }, [isHovered, cardImages.length]);
+
+  if (!product) return null;
+
+  const inStock = product.is_in_stock !== undefined
+    ? Boolean(product.is_in_stock)
+    : (Number(product.stock_quantity) > 0);
 
   const activeImage = cardImages[activeImageIndex] || product.primary_image || product.product_img;
   const imageUrl = resolveImageUrl(activeImage);
@@ -74,6 +72,7 @@ export default function ProductCard({ product }) {
 
   const handleMouseLeave = () => {
     setIsHovered(false);
+    setActiveImageIndex(0);
     setZoomOrigin({ x: 50, y: 50 });
   };
 
@@ -82,21 +81,17 @@ export default function ProductCard({ product }) {
     e.stopPropagation();
     if (!inStock || isAdding) return;
 
-    let targetVariant = null;
     if (
-      product.has_variants &&
-      Array.isArray(product.variants) &&
-      product.variants.length > 0
+      product.has_variants ||
+      (Array.isArray(product.variants) && product.variants.length > 0)
     ) {
-      targetVariant =
-        product.variants.find(
-          (v) => (v.stock_quantity || 0) > 0 && v.is_active !== false
-        ) || product.variants[0];
+      setShowVariantModal(true);
+      return;
     }
 
     try {
       setIsAdding(true);
-      await addToCart(product, 1, targetVariant);
+      await addToCart(product, 1, null);
     } finally {
       setIsAdding(false);
     }
@@ -238,6 +233,12 @@ export default function ProductCard({ product }) {
           </button>
         </div>
       </div>
+      {showVariantModal && (
+        <VariantPickerModal
+          product={product}
+          onClose={() => setShowVariantModal(false)}
+        />
+      )}
     </article>
   );
 }

@@ -8,6 +8,7 @@ import Input from "../../components/common/Input";
 import Button from "../../components/common/Button";
 import Navbar from "../../components/layout/Navbar";
 import Footer from "../../components/layout/Footer";
+import MyReviewsTab from "./MyReviewsTab";
 import {
   UserRound,
   Home,
@@ -41,6 +42,7 @@ import {
   Eye,
   Clock,
   Loader2,
+  Star,
 } from "lucide-react";
 
 /* ── Order Display Helpers ── */
@@ -144,7 +146,7 @@ export default function Profile() {
   const { user, isAuthenticated, isInitializing, logout, updateUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const VALID_TABS = useMemo(() => ["all", "orders", "personal", "addresses", "preferences", "security"], []);
+  const VALID_TABS = useMemo(() => ["all", "orders", "reviews", "personal", "addresses", "preferences", "security"], []);
   const urlTab = searchParams.get("tab");
   const [activeTab, setActiveTabState] = useState(
     VALID_TABS.includes(urlTab) ? urlTab : "all"
@@ -764,6 +766,16 @@ export default function Profile() {
                   <li>
                     <button
                       type="button"
+                      className={`gv-nav-item ${activeTab === "reviews" ? "is-active" : ""}`}
+                      onClick={() => setActiveTab("reviews")}
+                    >
+                      <Star size={17} className="gv-nav-item-icon" />
+                      <span>My Reviews</span>
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
                       className={`gv-nav-item ${activeTab === "preferences" ? "is-active" : ""}`}
                       onClick={() => setActiveTab("preferences")}
                     >
@@ -816,6 +828,9 @@ export default function Profile() {
                   <span>{error}</span>
                 </div>
               )}
+
+              {/* SECTION: MY REVIEWS */}
+              {activeTab === "reviews" && <MyReviewsTab />}
 
               {/* SECTION: MY ORDERS (FULL VIEW) */}
               {activeTab === "orders" && (

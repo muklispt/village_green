@@ -289,13 +289,10 @@ def checkout(user,data,idempotency_key=None):
     if found:
         return found, False
 
-    if data['payment_method'] == PaymentMethod.ONLINE:
-        if not razorpay_client.is_configured():
-            raise error('payment_method','Online payment is not available yet (payment provider not configured). Choose cash on delivery.')
-    elif data['payment_method'] != PaymentMethod.COD:
-        # Online payment needs a payment provider, which is a later step. An online
-        # order could never be paid, and its stock would be held for nothing.
-        raise error('payment_method','Invalid payment method.')
+    if data['payment_method'] != PaymentMethod.ONLINE:
+        raise error('payment_method', 'Online payment is required for checkout.')
+    if not razorpay_client.is_configured():
+        raise error('payment_method', 'Online payment is not available right now (payment provider not configured).')
 
     for attempt in range(3):
         try:

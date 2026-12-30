@@ -352,3 +352,37 @@ export async function getProductDetailsComplete(id) {
   };
 }
 
+/**
+ * Product Reviews API helpers
+ */
+export async function getProductReviews(productId, page = 1) {
+  const response = await api.get(`/product/products/${productId}/reviews/`, {
+    params: { page },
+    _skipAuthRedirect: true,
+  });
+  return response.data;
+}
+
+export async function createProductReview(productId, { rating, review_text }) {
+  const response = await api.post(`/product/products/${productId}/reviews/`, {
+    rating: Number(rating),
+    review_text: String(review_text || "").trim(),
+  });
+  return response.data;
+}
+
+export async function getMyReviews(page = 1) {
+  const response = await api.get("/product/my-reviews/", { params: { page } });
+  return response.data;
+}
+
+export async function updateMyReview(reviewId, payload) {
+  const response = await api.patch(`/product/my-reviews/${reviewId}/`, payload);
+  return response.data;
+}
+
+export async function deleteMyReview(reviewId) {
+  const response = await api.delete(`/product/my-reviews/${reviewId}/`);
+  return response.data;
+}
+

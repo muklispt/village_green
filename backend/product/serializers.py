@@ -640,6 +640,42 @@ class ProductReviewSerializer(serializers.ModelSerializer):
         return super().update(instance, validated_data)
 
 
+class AdminProductReviewSerializer(serializers.ModelSerializer):
+    """
+    Admin moderation serializer for product reviews.
+    Allows toggling `is_approved` without rewriting customer content.
+    """
+    display_name = serializers.CharField(source='user.full_name', read_only=True)
+    user_email = serializers.EmailField(source='user.email', read_only=True)
+    product_name = serializers.CharField(source='product.name', read_only=True)
+
+    class Meta:
+        model = ProductReview
+        fields = (
+            'id',
+            'product',
+            'product_name',
+            'display_name',
+            'user_email',
+            'rating',
+            'review_text',
+            'is_approved',
+            'created_at',
+            'updated_at',
+        )
+        read_only_fields = (
+            'id',
+            'product',
+            'product_name',
+            'display_name',
+            'user_email',
+            'rating',
+            'review_text',
+            'created_at',
+            'updated_at',
+        )
+
+
 class ProductReviewCreateSerializer(ProductReviewSerializer):
     """
     Create representation. The product comes from the URL and the author from
